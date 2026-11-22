@@ -3,7 +3,16 @@ using ZL.IotDriver.Omron;
 
 internal static class OmronExample
 {
-    public static int Run(string host, int port)
+    /// <summary>
+    /// FINS 示例入口。
+    /// </summary>
+    /// <param name="host">IP。</param>
+    /// <param name="port">端口（FINS/TCP 默认 9600）。</param>
+    /// <param name="probeBytes">
+    /// **大块读探针**（2026-11-22 新增，默认 0 = 关闭 ⇒ 原行为不变）：
+    /// &gt;0 时改为"从 `D1000` 一次读 N 字节"，用于**实测单块上限**（验证 `IBlockSizeHintProvider` 的 1000 字节）。
+    /// </param>
+    public static int Run(string host, int port, int probeBytes = 0)
     {
         Console.WriteLine($"[Omron] 连接 {host}:{port}（FINS/TCP）");
         using var plc = new OmronFinsDriver(host, port);
@@ -16,6 +25,21 @@ internal static class OmronExample
             return 1;
         }
         Console.WriteLine($"  ✅ 已连接（{plc.GetType().Name}）");
+
+        // 【2026-11-22 新增】**大块读探针**：只读不写，用来实测"FINS 单块能吃多大"。
+        //   判据：返回字节数 == 请求字节数 且 IsSuccess ⇒ 该尺寸可用。
+        if (probeBytes > 0)
+        {
+            var big = plc.ReadBytes("D1000", (ushort)probeBytes);
+            if (big.IsSuccess)
+            {
+                Console.WriteLine($"  [大块读] D1000 请求 {probeBytes} 字节 ⇒ **成功**，返回 {big.Content.Length} 字节");
+                return big.Content.Length == probeBytes ? 0 : 3;
+            }
+
+            Console.WriteLine($"  [大块读] D1000 请求 {probeBytes} 字节 ⇒ **失败**：{big.Message}");
+            return 2;
+        }
         Console.WriteLine();
 
         // ── 读：bool / short / int / float / string ──────────────────────

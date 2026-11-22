@@ -27,7 +27,7 @@ return protocol switch
 {
     "s7" or "siemens" => S7Example.Run(host, ParsePort(args, 31002)),
     "modbus" or "modbus-tcp" => ModbusExample.Run(host, ParsePort(args, 31502)),
-    "omron" or "fins" or "fins-tcp" => OmronExample.Run(host, ParsePort(args, 9600)),
+    "omron" or "fins" or "fins-tcp" => OmronExample.Run(host, ParsePort(args, 9600), ParseInt(args, "--bytes", 0)),
     "melsec" or "mitsubishi" or "mc" => MelsecExample.Run(host, ParsePort(args, 32000)),
     // ⭐ 进阶：数组读写 + 原始字节块「自己解析」+ 格式化字符串写（全部走 IPlcDevice 契约）
     "arrays" or "array" or "raw" => ArrayAndRawExample.Run(host, ParsePort(args, 32000)),
