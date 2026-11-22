@@ -165,6 +165,16 @@ if (!driver.Connect())
     return 1;
 }
 Console.WriteLine($"      已连接（{driver.GetType().Name}）");
+        // 【2026-11-22 新增】**连接后**再看一次块数 —— 这一步很重要：
+        //   引擎的 `IBlockSizeRecommender`（如 S7 的"协商 PDU − 56"）**只有连上之后才知道 PDU**
+        //   ⇒ 连接成功后引擎会**重建计划** ⇒ 块数会变（例如 S7：220 口径 ⇒ 424 口径，5000 标签 **715 → 358**）。
+        //   上面的【2】是**连接前**的数字，别拿它当最终值（此前示例只打连接前的，容易误判"自动取值没生效"）。
+        {
+            var after = driver.readPlan?.Count ?? 0;
+            Console.WriteLine(after != blocks
+                ? $"      【连接后重新规划】块数 {blocks} → **{after}**（驱动在连接后才给出块大小建议）"
+                : $"      【连接后重新规划】块数仍为 {after}（该协议无需协商，或建议与默认一致）");
+        }
 
 // ── 5. 写几个已知值再读回（顺便证明"写"也能用同一条链路）──────────────
 var writableFloats = tags
