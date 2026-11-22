@@ -95,7 +95,7 @@ var value = plc.ReadInt16("DB1.DBW2");
 - S7 / Modbus / Omron / 三菱 MC 四种协议、bool/short/int/float/string 示例：
   **[DriverOnly](./samples/DriverOnly)** ⭐
 
-### 数组 / 原始字节块 / 字符串（**2.4.0 起**）
+### 数组 / 原始字节块 / 字符串（**契约收归后的版本**起）
 
 ```csharp
 using ZL.IotAbstraction.Abstractions;   // IPlcDevice 契约
@@ -115,13 +115,14 @@ var raw = plc.ReadBytes("D200", 24);                // length 恒为字节
 var total = (raw.Content[4] << 24) | (raw.Content[5] << 16)
           | (raw.Content[6] << 8)  |  raw.Content[7];
 
-// (3) 契约成员（2.4.0 起）：接口变量直接可用，不需要额外 using
+// (3) 契约成员（契约收归后）：接口变量直接可用，不需要额外 using
 plc.WriteBytes("D200", payload);                                     // 同步字节块写
 plc.WriteString("D300", "HELLO", StringKind.Raw, 8, Encoding.ASCII); // 格式化字符串写
 ```
 
-> **`WriteBytes` / `WriteString` 是 `IPlcDevice` 的契约成员（2.4.0 起）**。
-> 2.3.0 及以前：`WriteString` 是**扩展方法**（要额外 `using`，内部按能力接口分派、未实现时走兜底），
+> **`WriteBytes` / `WriteString` 已是 `IPlcDevice` 的契约成员**（契约收归后的版本起；
+> 本文按 **2.4.0** 表述，**版本号以实际发布为准**，若定为 2.3.1 请同步替换）。
+> 2.3.0 及以前：`WriteString` 是**扩展方法**，且在 **`ZL.IotEngine/Orchestration/`** 里⇒ 只装 Driver 时**拿不到**（必须额外引 `ZL.IotEngine` 并 `using ZL.IotEngine.Orchestration;`）；它内部还按能力接口分派、未实现时走兜底，
 > 而**同步 `WriteBytes` 根本不在契约里**（只能写 `Write(addr, byte[])`）⇒ 接口变量上 `plc.WriteBytes(...)` **编译不过**。
 > 现在两者都是契约成员 ⇒ 任意实现 `IPlcDevice` 的驱动都提供，**不支持的格式会明确返回 `Fail` 并说明原因**（不会静默按 Raw 写出）。
 >

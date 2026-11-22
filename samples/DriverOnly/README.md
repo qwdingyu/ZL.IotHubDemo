@@ -189,13 +189,13 @@ dotnet run --project samples/DriverOnly -f net8.0 -- \
 
 ## 四、只装 Driver 时，字符串怎么写？
 
-**2.4.0 起**：`WriteString` 是 `IPlcDevice` 的**契约成员**（同步 + 异步）⇒ **任何驱动都提供**，
+**契约收归后（本文按 2.4.0 表述，以实际发布为准）**：`WriteString` 是 `IPlcDevice` 的**契约成员**（同步 + 异步）⇒ **任何驱动都提供**，
 不再有"这个驱动有没有"的问题，只剩"**这个驱动支持哪些 `StringKind`**"。
 
 | 驱动 | 字符串读 | 字符串写（`WriteString` 支持的格式） |
 |---|---|---|
 | `SiemensS7Driver` | `ReadS7String(...)` | `S7String` / `S7WString` / `S7SmartString` / `S7SmartWString` / `Raw` |
-| `S7PlusDeviceAdapter`（OSS 线） | `ReadString(...)` | `S7String` / `S7WString` / `Raw`（`maxLength` **必须显式给**） |
+| `S7PlusDeviceAdapter`（OSS 线） | `ReadString(...)`（**Raw**）<br/>`ReadS7String(...)` / `ReadS7WString(...)`（**带前导头**） | `S7String` / `S7WString` / `Raw`（`maxLength` **必须显式给**） |
 | `ModbusTcpDriver` | `ReadString(...)` | **仅 `Raw`**（Modbus 无字符串类型） |
 | `OmronFinsDriver` | `ReadString(...)` | **仅 `Raw`**（其余格式 `Fail` 并说明） |
 | `MitsubishiMcDriver` | `ReadString(...)` | **仅 `Raw`**（其余格式 `Fail` 并说明） |
@@ -205,7 +205,7 @@ dotnet run --project samples/DriverOnly -f net8.0 -- \
 > 后者会让你在 PLC 里看到错误数据却毫无提示。这是 2026-11-22 收归契约时一并钉住的（有测试）。
 >
 > 2.3.0 及以前的历史：`WriteString` 是 `ZL.IotAbstraction` 里的**扩展方法**
-> （要额外 `using ZL.IotAbstraction.Orchestration;`，内部按能力接口分派、未实现时走兜底），
+> （2.3.0 里它在 **`ZL.IotEngine/Orchestration/`** ⇒ 只装 Driver 时**根本拿不到**，必须额外引 `ZL.IotEngine` 并 `using ZL.IotEngine.Orchestration;`；11-20 的源码才搬到 `ZL.IotAbstraction`。它内部按能力接口分派、未实现时走兜底），
 > 且**同步 `WriteBytes` 不在契约里** ⇒ 接口变量上 `plc.WriteBytes(...)` 编译不过。
 > 这两点现在都已修正。
 
@@ -221,6 +221,12 @@ var text = plc.ReadString("D10", 8, Encoding.ASCII);
 
 > 字段宽度必须由调用方保证：`WriteBytes` 只写你给的字节数，不会自动补零到字段末尾。
 > 想让剩余字节为 0，就像上面一样先 `new byte[8]`（默认全 0）再拷内容。
+
+> [!] **读 S7 布局必须用专用方法**：契约的 `ReadString(address, size, encoding)` **没有 `kind` 参数**
+> ⇒ 它只按 **Raw** 解释、**不认识 S7 的 2/4 字节前导头**。所以 `WriteString(..., S7String, ...)` 写进去后，
+> 要用 **`ReadS7String(...)`**（WSTRING 用 `ReadS7WString(...)`）读回；用 `ReadString` 读会拿到带头的垃圾串。
+>
+> 这与 `SiemensS7Driver` 的行为**一致**（它也有独立的 `ReadS7String`/`ReadS7WString`）。
 
 字符串布局与编码的完整对照见：[`STRING.md`](./STRING.md)
 （`Raw` / `S7String` / `S7WString` / SMART 两种布局，以及 net8 与 net48 的编码差异）。
