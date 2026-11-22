@@ -166,7 +166,7 @@ dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk
 
 > **为什么不把这件事做进 Engine**：`ReadBlockBuilder` 已经会按协议上限自动合并相邻标签；
 > 而「30 字节 → 业务类」是**业务 schema**（字段/字节序/缩放/位域每个项目都不同）⇒ 属**应用层**。
-> 详见 `ZL.PlcBase` 的 `docs/748` 与本次评估结论。
+> **顶层设计与实测数据**（三层约束、块经济性 13× 压缩、周期预算、决策矩阵）见 `ZL.PlcBase` 的 **`docs/749`**。
 
 → **[BulkStationMapExample.cs](./samples/DriverOnly/BulkStationMapExample.cs)** ⭐
 

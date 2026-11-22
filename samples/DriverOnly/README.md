@@ -236,9 +236,14 @@ var text = plc.ReadString("D10", 8, Encoding.ASCII);
 ## 四点五、大场景：5000 工位 × 30 字节 = 150 KB（整块读 + 站位映射）
 
 ```bash
-dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk
-# 规模/块大小/基址可调：
-dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk --stations 2000 --block-bytes 240 --base-word 1000
+# 仿真器 D 区 ≈ D32767（64 KB）⇒ 单区最多 ~2184 工位 ⇒ 用 1000 / 2000 两种规模验证流程
+dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk --stations 1000   # 30 KB / 137 块
+dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk --stations 2000   # 60 KB / 250 块（默认）
+
+# 5000 工位（150 KB）会**预检拒绝**并给三条真机解法（D 区装不下，与引擎无关）
+dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk --stations 5000
+
+# 参数：--block-bytes（默认 240）--base-word（默认 1000）--force（无视预检看原始报错）
 ```
 
 **三层硬约束（按从紧到松）**
