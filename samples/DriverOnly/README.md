@@ -233,6 +233,27 @@ var text = plc.ReadString("D10", 8, Encoding.ASCII);
 
 ---
 
+> [!][!] **版本要求（2026-11-22 起，很重要）**
+>
+> 本节及以下涉及 `ReadArray` / `WriteArray` / `WriteBytes` / `WriteString` 的示例，
+> **都需要"下一版本"的包**（`ZL.IotDriver` 里的 `ZL.IotAbstraction` 依赖会一并升级）：
+>
+> | 用到的 API | 在 **已发布的 2.3.0** 里 | 在**下一版本** |
+> |---|---|---|
+> | `IPlcDevice.WriteBytes` / `WriteString`（同步）| ❌ **不存在**（只能写 `Write(addr, byte[])`）| ✅ 契约成员 |
+> | `ReadArray<T>` / `WriteArray<T>` 扩展 | ❌ **在 `ZL.IotEngine.Orchestration`** ⇒ 只装 Driver **拿不到** | ✅ 已搬到 `ZL.IotAbstraction.Orchestration` |
+> | `WriteString`（`StringKind` 5 参）| ⚠️ 是 `ZL.IotEngine` 里的**扩展方法**（靠接口分派 + 兜底）| ✅ 契约成员，不支持的格式明确 `Fail` |
+>
+> ⇒ **所以：在"下一版本"发布前，本示例工程无法编译**（这是**刻意的** —— 它演示的就是新 API）。
+> **发布前想跑**：用最后一个可编译提交 ——
+> ```bash
+> git checkout c70e657      # 该提交只含 2.3.0 可用的示例
+> dotnet run --project samples/DriverOnly -f net8.0 -- --protocol s7
+> ```
+> **发布后**：把 `Directory.Build.props` 的 `IotEngineVersion` 升到新版即可，无需改代码。
+
+---
+
 ## 四点五、大场景：5000 工位 × 30 字节 = 150 KB（整块读 + 站位映射）
 
 ```bash
