@@ -29,6 +29,8 @@ return protocol switch
     "modbus" or "modbus-tcp" => ModbusExample.Run(host, ParsePort(args, 31502)),
     "omron" or "fins" or "fins-tcp" => OmronExample.Run(host, ParsePort(args, 9600)),
     "melsec" or "mitsubishi" or "mc" => MelsecExample.Run(host, ParsePort(args, 32000)),
+    // ⭐ 进阶：数组读写 + 原始字节块「自己解析」+ 格式化字符串写（全部走 IPlcDevice 契约）
+    "arrays" or "array" or "raw" => ArrayAndRawExample.Run(host, ParsePort(args, 32000)),
     _ => Help()
 };
 
@@ -39,6 +41,7 @@ static int Help()
     Console.WriteLine("  dotnet run --project samples/DriverOnly -f net8.0 -- --protocol modbus");
     Console.WriteLine("  dotnet run --project samples/DriverOnly -f net8.0 -- --protocol omron");
     Console.WriteLine("  dotnet run --project samples/DriverOnly -f net8.0 -- --protocol melsec");
+    Console.WriteLine("  dotnet run --project samples/DriverOnly -f net8.0 -- --protocol arrays   # 数组 + 字节块 + 字符串");
     Console.WriteLine();
     Console.WriteLine("可选: --ip 127.0.0.1  --port <端口>");
     return 1;

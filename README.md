@@ -95,9 +95,47 @@ var value = plc.ReadInt16("DB1.DBW2");
 - S7 / Modbus / Omron / 三菱 MC 四种协议、bool/short/int/float/string 示例：
   **[DriverOnly](./samples/DriverOnly)** ⭐
 
-> 只装 Driver 时，`PlcDeviceStringWriteExtensions.WriteString(this IPlcDevice, ...)` 扩展方法
-> 在 `ZL.IotEngine` 里，不在 `ZL.IotDriver` 里；S7/Modbus 请用驱动实例的 `WriteString`，
-> Omron / 三菱请用 `WriteBytes`。详见示例 README。
+### 数组 / 原始字节块 / 字符串（**2.4.0 起**）
+
+```csharp
+using ZL.IotAbstraction.Abstractions;   // IPlcDevice 契约
+using ZL.IotAbstraction.Orchestration;  // ReadArray / WriteArray（泛型扩展，最容易漏的 using）
+using ZL.IotAbstraction.Tag;            // StringKind
+
+IPlcDevice plc = new MitsubishiMcDriver(MitsubishiVersion.Qna_3E, "127.0.0.1", 32000);
+plc.ConnectServer();
+
+// (1) 数组读写：端序由驱动的 EndianConverter 处理，调用方不用管
+plc.WriteArray("D100", new[] { 1, 2, 3, 4 });       // 泛型扩展
+var ints = plc.ReadArray<int>("D100", 4);
+await plc.WriteAsync("M0", new[] { true, false });  // 契约自带的 bool[] 重载
+
+// (2) 读一大块原始字节 -> 按自己的协议自己解析
+var raw = plc.ReadBytes("D200", 24);                // length 恒为字节
+var total = (raw.Content[4] << 24) | (raw.Content[5] << 16)
+          | (raw.Content[6] << 8)  |  raw.Content[7];
+
+// (3) 契约成员（2.4.0 起）：接口变量直接可用，不需要额外 using
+plc.WriteBytes("D200", payload);                                     // 同步字节块写
+plc.WriteString("D300", "HELLO", StringKind.Raw, 8, Encoding.ASCII); // 格式化字符串写
+```
+
+> **`WriteBytes` / `WriteString` 是 `IPlcDevice` 的契约成员（2.4.0 起）**。
+> 2.3.0 及以前：`WriteString` 是**扩展方法**（要额外 `using`，内部按能力接口分派、未实现时走兜底），
+> 而**同步 `WriteBytes` 根本不在契约里**（只能写 `Write(addr, byte[])`）⇒ 接口变量上 `plc.WriteBytes(...)` **编译不过**。
+> 现在两者都是契约成员 ⇒ 任意实现 `IPlcDevice` 的驱动都提供，**不支持的格式会明确返回 `Fail` 并说明原因**（不会静默按 Raw 写出）。
+>
+> 能力差异是**显式**的（按协议事实，不是遗漏）：Modbus 无字符串类型 ⇒ 只支持 `Raw`；
+> AB 的 STRING 是结构体类型 ⇒ 只支持 `Raw`；S7 原生有 STRING/WSTRING ⇒ `S7String`/`S7WString`/`Raw` 都支持。
+> 完整矩阵见 ZL.PlcBase 的 `docs/748` 第 8 节。
+
+完整可运行示例（数组 / 字节块自解析 / 字符串，全部走 `IPlcDevice`）：
+
+```bash
+dotnet run --project samples/DriverOnly -f net8.0 -- --protocol arrays
+```
+
+→ **[ArrayAndRawExample.cs](./samples/DriverOnly/ArrayAndRawExample.cs)**
 
 ---
 

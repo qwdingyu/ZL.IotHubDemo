@@ -189,18 +189,25 @@ dotnet run --project samples/DriverOnly -f net8.0 -- \
 
 ## 四、只装 Driver 时，字符串怎么写？
 
-这是最容易踩的边界：
+**2.4.0 起**：`WriteString` 是 `IPlcDevice` 的**契约成员**（同步 + 异步）⇒ **任何驱动都提供**，
+不再有"这个驱动有没有"的问题，只剩"**这个驱动支持哪些 `StringKind`**"。
 
-| 驱动 | 字符串读 | 字符串写 |
+| 驱动 | 字符串读 | 字符串写（`WriteString` 支持的格式） |
 |---|---|---|
-| `SiemensS7Driver` | `ReadS7String(...)` | `WriteString(..., StringKind.S7String, ...)`（**实例方法**） |
-| `ModbusTcpDriver` | `ReadString(...)` | `WriteString(..., StringKind.Raw, ...)`（**实例方法**） |
-| `OmronFinsDriver` | `ReadString(...)` | **没有 `WriteString`** ⇒ `Encoding.GetBytes` + `WriteBytes(...)` 补到字段宽度 |
-| `MitsubishiMcDriver` | `ReadString(...)` | **没有 `WriteString`** ⇒ 同上 |
+| `SiemensS7Driver` | `ReadS7String(...)` | `S7String` / `S7WString` / `S7SmartString` / `S7SmartWString` / `Raw` |
+| `S7PlusDeviceAdapter`（OSS 线） | `ReadString(...)` | `S7String` / `S7WString` / `Raw`（`maxLength` **必须显式给**） |
+| `ModbusTcpDriver` | `ReadString(...)` | **仅 `Raw`**（Modbus 无字符串类型） |
+| `OmronFinsDriver` | `ReadString(...)` | **仅 `Raw`**（其余格式 `Fail` 并说明） |
+| `MitsubishiMcDriver` | `ReadString(...)` | **仅 `Raw`**（其余格式 `Fail` 并说明） |
+| `AbDeviceAdapter`（OSS 线） | `ReadString(...)` | **仅 `Raw`**（AB 的 STRING 是结构体类型，见下） |
 
-> 🔴 `PlcDeviceStringWriteExtensions.WriteString(this IPlcDevice, ...)` 在 **`ZL.IotEngine`** 里，
-> 不在 `ZL.IotDriver` 里。只装 Driver 时**不要**写 `dev.WriteString(...)` 扩展调用。
-> S7 / Modbus 能直接 `WriteString`，是因为它们的驱动类**自己提供了实例方法**，不是扩展方法。
+> **不支持的格式会明确失败**（消息里点名该格式并给指引），**不会静默按 Raw 写出** ——
+> 后者会让你在 PLC 里看到错误数据却毫无提示。这是 2026-11-22 收归契约时一并钉住的（有测试）。
+>
+> 2.3.0 及以前的历史：`WriteString` 是 `ZL.IotAbstraction` 里的**扩展方法**
+> （要额外 `using ZL.IotAbstraction.Orchestration;`，内部按能力接口分派、未实现时走兜底），
+> 且**同步 `WriteBytes` 不在契约里** ⇒ 接口变量上 `plc.WriteBytes(...)` 编译不过。
+> 这两点现在都已修正。
 
 Omron / 三菱 字符串写示例：
 
