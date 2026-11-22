@@ -137,7 +137,7 @@ internal static class BulkStationMapS7Example
         Console.WriteLine($"[抽样] 站位 {stations - 1}：{mapped[stations - 1]}");
         Console.WriteLine();
         Console.WriteLine(mismatches == 0
-            ? $"  ✅ {stations} 个站位全部映射正确（{dbCount} 个 DB × {perDb} 工位，共 {totalBytes / 1024} KB）"
+            ? $"  ✅ {stations} 个站位全部映射正确（{dbCount} 个 DB × {perDb} 工位，共 {totalBytes:N0} 字节 / {totalBytes / 1024.0:F1} KB）"
             : $"  ❌ {mismatches} 个站位映射错误");
         return mismatches == 0 ? 0 : 1;
     }
