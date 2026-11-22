@@ -50,7 +50,9 @@ internal static class BulkStationMapExample
         uint Counter,           // Byte 10-13 累计计数      UInt32（大端）
         string Barcode);        // Byte 14-29 条码          ASCII 16 字节，去尾零/空格
 
-    /// <summary>多数 PLC 的 **D 区上界**（本仓仿真器实测 ≈ D32767；真机请查型号手册，Q 系列可扩到 D65535）。</summary>
+    /// <summary>**本仓仿真器**的 D 区上界（实测 ≈ D32767 = 64 KB）。
+    /// <para>[!] **这不是"真机"的值**：真机 MC 的 D 区**通常小得多**（FX5/Q 等常见 D0..D8191 量级 ≈ 16 KB，**须查该型号手册**）
+    /// ⇒ 真机上本预检**过于宽松**，请按手册把上界改小；大工位量场景建议改用 S7（多 DB，见 `--protocol bulk-s7`）。</para></summary>
     private const int DefaultMaxWord = 32767;
 
     public static int Run(string host, int port, int stations, int blockBytes, int baseWord, bool force)
