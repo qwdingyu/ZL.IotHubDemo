@@ -10,3 +10,6 @@ obj/
 
 # 仿真器临时日志
 *.log
+
+# macOS 目录属性文件（Finder 自动生成，绝不应入库）
+.DS_Store
