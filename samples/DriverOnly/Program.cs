@@ -37,7 +37,7 @@ return protocol switch
         ParseInt(args, "--base-word", 1000), args.Contains("--force")),
     // ⭐ 同一场景的**西门子 S7-1500** 版：多个 DB（每 DB 1000 工位 = 30,000 字节），驱动内部按 PDU 自动分片
     "bulk-s7" or "s7-bulk" or "stations-s7" => BulkStationMapS7Example.Run(
-        host, ParsePort(args, 31002), ParseInt(args, "--stations", 1000), ParseInt(args, "--per-db", 1000),
+        host, ParsePort(args, 31002), ParseInt(args, "--stations", 5000), ParseInt(args, "--per-db", 1000),
         ParseInt(args, "--db-base", 100), args.Contains("--force")),
     _ => Help()
 };
@@ -51,7 +51,7 @@ static int Help()
     Console.WriteLine("  dotnet run --project samples/DriverOnly -f net8.0 -- --protocol melsec");
     Console.WriteLine("  dotnet run --project samples/DriverOnly -f net8.0 -- --protocol arrays   # 数组 + 字节块 + 字符串");
     Console.WriteLine("  dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk     # 整块读+映射·三菱MC（默认 2000 工位=60KB）");
-    Console.WriteLine("  dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk-s7  # 同场景·西门子S7（默认1个DB×1000工位）");
+    Console.WriteLine("  dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk-s7  # 同场景·西门子S7（5个DB×1000工位）");
     Console.WriteLine();
     Console.WriteLine("可选: --ip 127.0.0.1  --port <端口>");
     return 1;

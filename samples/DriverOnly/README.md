@@ -284,10 +284,10 @@ dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk --stations 
 
 ```bash
 # 仿真器（注意 --allow 放行 DB 号；`db:100-104` 是【范围】，`db:100,110` 是【列表】）
-plcsim --protocols siemens-s7 --ports s7=31002 --allow s7=db:100-104 --headless --auto-start
+plcsim --protocols siemens-s7 --ports s7=31002 --headless --auto-start   # 默认放行任意 DB，无需 --allow
 
 # 单 DB（推荐：仿真器上就用这个规模验证链路）
-dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk-s7 --stations 1000
+dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk-s7   # 默认 5000 工位 / 5 个 DB
 ```
 
 **DB 布局（每 DB 1000 工位 = 30,000 字节，远小于 64 KB）**
@@ -314,9 +314,16 @@ dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk-s7 --statio
 | 读 1 个 DB + 30 字节映射 | **11–16 ms**（≈1.8–2.5 MB/s）|
 | 1000 个站位校验 | ✅ **全部正确** |
 
-> [!] **仿真器限制（真机无此问题）**：**同一次会话里连写多个 DB 时，仿真器只保留【第一个】DB 的数据**（其余读回全 0）。
-> 实测：单独跑 DB101/102/104 各 1000 工位 **全部通过**；但同进程连写 DB100→DB101 ⇒ DB101 读回 0。
-> ⇒ 在仿真器上请用 **单 DB**（`--stations 1000`）验证链路；**真机 S7-1500 多 DB 是标准能力**，不会出现该现象。
+> [!] **已实测：仿真器完全支持多 DB** —— 5000 工位 / **5 个 DB** / 146 KB 一次跑通，
+> 写 130 ms、读+映射 **43 ms（≈3.3 MB/s）**、**5000 个站位全部校验正确**。
+> （我一度误判为"仿真器只保留第一个 DB"，实际是**本示例自己的 `blockOffset` 用错了**：它要**绝对字节偏移**，
+>  传 0 会让第 2 个 DB 起的编码循环一次都不执行 ⇒ 写进去的是全 0。**已修正**。）
+
+> [!] **两条真实存在的坑**（都实测过）：
+> 1. **`--allow` 是可选的白名单**（默认放行任意 DB；只有做"负面对照"才需要）：
+>    语法 `db:100,110` 是**列表**（{100,110}）、`db:100-104` 才是**范围**；
+>    **一旦设了白名单，不在其中的 DB：写会"静默成功"、读回全 0**（第一次就是这样被误导的）
+> 2. **绝对地址 `DBn.DBBx` 只能读标准（非优化）DB** ⇒ PLC 侧必须关闭"优化的块访问"
 
 > [!] 另注意：**绝对地址 `DBn.DBBx` 只能读标准（非优化）DB** ⇒ PLC 侧必须**关闭"优化的块访问"**。
 

@@ -173,15 +173,16 @@ dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk
 **西门子 S7-1500 版**（同一场景的另一条线 —— **项目选西门子的原因就在这里**）：
 
 ```bash
-plcsim --protocols siemens-s7 --ports s7=31002 --allow s7=db:100-104 --headless --auto-start
-dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk-s7 --stations 1000
+plcsim --protocols siemens-s7 --ports s7=31002 --headless --auto-start   # 默认放行任意 DB
+dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk-s7   # 默认 5000 工位 / 5 个 DB
 ```
 
 - **每 DB ≤ 64 KB**（标准/非优化 DB，绝对地址 `DBn.DBBx` 的要求），但 **DB 可以有多个** ⇒ **同一台 PLC 内**用 5 个 DB 装下 150 KB
 - **布局**：每 DB 1000 工位 = 30,000 字节 ⇒ 5000 工位 = DB100..DB104
 - **S7 驱动自动按 PDU 分片**（`MaxReadLength = PDU − 28`）⇒ 调用方直接请求 30,000 字节，**不用手工切块**（与 MC 版不同）
 - 实测：写 1 DB 190 ms、读 1 DB + 映射 **11–16 ms**、1000 站位校验 **全部正确**
-- ⚠️ **仿真器限制**：同会话连写多个 DB 时**只保留第一个** DB 的数据（真机无此问题）⇒ 仿真器上用单 DB 验证
+- ✅ **已实测：仿真器支持多 DB** —— 5000 工位 / 5 个 DB / 146 KB 全部通过（写 130 ms、读+映射 **43 ms**、5000 站位全对）
+- ⚠️ 真实的两条坑：① `--allow s7=db:100,110` 是**列表**、`db:100-104` 才是**范围**（不在白名单的 DB：写静默成功、读回全 0）；② 绝对地址只能读**标准（非优化）DB**
 
 → **[BulkStationMapS7Example.cs](./samples/DriverOnly/BulkStationMapS7Example.cs)** ⭐
 

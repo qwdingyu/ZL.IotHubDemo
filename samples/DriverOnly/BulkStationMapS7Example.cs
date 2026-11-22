@@ -21,7 +21,7 @@
 //  运行（先起 S7 仿真器）：
 //      plcsim --protocols siemens-s7 --ports s7=31002 --headless --auto-start
 //      dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk-s7
-//      # 仿真器 DB 容量未知 ⇒ 可先小规模：-- --protocol bulk-s7 --stations 1000
+//      # 小规模冒烟：-- --protocol bulk-s7 --stations 1000（1 个 DB）
 // ═══════════════════════════════════════════════════════════════════════
 
 using System.Diagnostics;
@@ -35,7 +35,7 @@ internal static class BulkStationMapS7Example
 
     public static int Run(string host, int port, int stations, int perDb, int dbBase, bool force)
     {
-        if (stations <= 0) stations = 1000;   // 默认 **单 DB**（仿真器同进程多 DB 只保留第一个，见下）
+        if (stations <= 0) stations = 5000;   // 默认 **5000 工位 = 5 个 DB**（已实测通过）
         if (perDb <= 0) perDb = 1000;
         if (dbBase <= 0) dbBase = 100;
 
@@ -54,19 +54,6 @@ internal static class BulkStationMapS7Example
             Console.WriteLine($"     或把 PLC 侧改成**优化 DB + 符号寻址**（本驱动不支持，需另行设计）");
             if (!force) return 2;
             Console.WriteLine("  [!] --force：继续（预计被 PLC 拒绝）");
-        }
-
-        // ── 仿真器提醒（**真机无此限制**）──────────────────────────────────
-        if (dbCount > 1)
-        {
-            Console.WriteLine();
-            Console.WriteLine("  [!] 本次跨 {0} 个 DB。**实测：本仓 S7 仿真器在同一次会话里连写多个 DB 时，");
-            Console.WriteLine("      只保留【第一个】DB 的数据**（其余读回全 0）—— 这是**仿真器的限制**，");
-            Console.WriteLine("      真机 S7-1500 多 DB 是标准能力，不会出现该现象。");
-            Console.WriteLine("      ⇒ 在仿真器上请用 **单 DB** 验证链路：-- --protocol bulk-s7 --stations 1000");
-            Console.WriteLine("      （仿真器还需放行 DB 号：plcsim … --allow s7=db:100-104；");
-            Console.WriteLine("        注意 `db:100,110` 是**列表**、`db:100-104` 才是**范围**）");
-            Console.WriteLine();
         }
 
         Console.WriteLine($"[S7 整块读+映射] 连接 {host}:{port}（S7-1200/1500，rack 0 / slot 1）");
@@ -91,7 +78,11 @@ internal static class BulkStationMapS7Example
             var first = d * perDb;
             var count = Math.Min(perDb, stations - first);
             var len = count * StationBytes;
-            var buf = EncodeRange(first, count, 0, len);
+            // [!!] `EncodeRange` 的 `blockOffset` 是**绝对字节偏移**（不是「本块内偏移」）——
+            //   我第一版传 0 ⇒ `firstInBlock=0`、`lastInBlock=999` ⇒ 循环 `1000..999` **一次不执行** ⇒
+            //   DB101 的缓冲区**全 0** ⇒ 写进 PLC 的就是 0 ⇒ 读回 0 ⇒ 校验失败 ✗
+            //   而「单独跑某 DB」时 `d=0 ⇒ first=0` ⇒ 偏移恰好 0 ⇒ **巧合正确**，掩盖了这个 bug。
+            var buf = EncodeRange(first, count, first * StationBytes, len);
 
             var w = plc.WriteBytes($"DB{dbBase + d}.DBB0", buf);
             if (!w.IsSuccess && writeFailures++ < 3)
