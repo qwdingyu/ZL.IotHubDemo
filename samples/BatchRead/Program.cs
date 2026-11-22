@@ -22,6 +22,14 @@ using ZL.IotAbstraction.Tag;
 var requestedTagCount = int.TryParse(GetArg(args, "--tags", "300"), out var n) ? n : 300;
 var live = args.Any(a => a.Equals("--live", StringComparison.OrdinalIgnoreCase));
 
+// 【2026-11-22 新增】**实测引擎规划出的真实块数**用的两个旋钮（不改变默认行为）
+//   --max-block-size N（默认 0 = 沿用 batchread.xml/引擎默认 220）
+//       用它可以对比"同一份点表、不同块大小"下引擎规划出的块数 ⇒ 验证 `docs/754` §二 的口径。
+//   --record-bytes N（默认 0 = 沿用原来的 float 标签）
+//       >0 时生成 N 字节的 `byte[]` 记录标签（`DB1.DBB{i*N}`）⇒ 复现"5000 工位 × 30 字节"场景。
+var maxBlockSize = int.TryParse(GetArg(args, "--max-block-size", "0"), out var mbs) ? mbs : 0;
+var recordBytes = int.TryParse(GetArg(args, "--record-bytes", "0"), out var rb) ? rb : 0;
+
 // ── 1. 读设备配置（IP / 端口）──────────────────────────────────────────
 var configPath = ResolveConfigPath(args, "batchread.xml");
 if (!File.Exists(configPath))
@@ -43,6 +51,9 @@ foreach (var attr in root.Attributes())
 {
     cfg.Add(attr.Name.LocalName, attr.Value);
 }
+
+// 【2026-11-22 新增】命令行覆盖 `MaxBlockSize`（仅 >0 时生效 ⇒ 默认行为零变化）
+if (maxBlockSize > 0) cfg.Add("MaxBlockSize", maxBlockSize);
 
 var deviceId = cfg.Get<string>("DeviceId", "BATCH-DEMO");
 var host = cfg.Get<string>("DeviceIp", "127.0.0.1");
@@ -72,16 +83,30 @@ else
     tags = new List<TagItem>();
     for (var i = 0; i < requestedTagCount; i++)
     {
-        tags.Add(new TagItem
-        {
-            Id = $"TAG_{i:D4}",
-            Address = $"DB1.DBD{i * 4}",
-            DataTypeCode = "float",
-            TagType = "M",
-            StationNo = deviceId,
-            // 要写必须显式授权：默认 ReadOnly（fail-safe）
-            AccessMode = AccessMode.ReadWrite,
-        });
+        // 【2026-11-22 新增】`--record-bytes N` ⇒ 生成"N 字节定长记录"标签（复现大工位量场景）；
+        //   默认仍生成原来的 float 标签 ⇒ 不加参数时行为完全不变。
+        tags.Add(recordBytes > 0
+            ? new TagItem
+            {
+                Id = $"TAG_{i:D4}",
+                Address = $"DB1.DBB{i * recordBytes}",
+                DataTypeCode = "byte[]",
+                Length = recordBytes,
+                TagType = "M",
+                StationNo = deviceId,
+                // 要写必须显式授权：默认 ReadOnly（fail-safe）
+                AccessMode = AccessMode.ReadWrite,
+            }
+            : new TagItem
+            {
+                Id = $"TAG_{i:D4}",
+                Address = $"DB1.DBD{i * 4}",
+                DataTypeCode = "float",
+                TagType = "M",
+                StationNo = deviceId,
+                // 要写必须显式授权：默认 ReadOnly（fail-safe）
+                AccessMode = AccessMode.ReadWrite,
+            });
     }
 }
 
@@ -90,6 +115,10 @@ foreach (var tag in tags)
     if (string.IsNullOrWhiteSpace(tag.StationNo)) tag.StationNo = deviceId;
 }
 cfg.Add("Tags", tags);
+
+// 【2026-11-22 新增】把两个旋钮的实际取值打出来（便于把"块数"与"配置"对应上）
+if (maxBlockSize > 0) Console.WriteLine($"      MaxBlockSize = {maxBlockSize}（命令行覆盖）");
+if (recordBytes > 0) Console.WriteLine($"      记录宽度 = {recordBytes} 字节/标签（byte[]，DB1.DBB{{i*{recordBytes}}}）");
 
 Console.WriteLine();
 Console.WriteLine("══════ ZL.IotHub 示例：地址合并批量读取 ══════");
