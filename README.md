@@ -138,6 +138,38 @@ dotnet run --project samples/DriverOnly -f net8.0 -- --protocol arrays
 
 → **[ArrayAndRawExample.cs](./samples/DriverOnly/ArrayAndRawExample.cs)**
 
+### 大场景：5000 工位 × 30 字节 = 150 KB，整块读 + 站位映射
+
+```bash
+dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk
+# 规模可调：-- --protocol bulk --stations 2000 --block-bytes 240 --base-word 1000
+```
+
+**⚠️ 先纠正一个常见误解：150 KB「一次读回来」是做不到的，原因有两层**
+
+| 层 | 硬约束 | 后果 |
+|---|---|---|
+| **契约** | `ReadBytes(address, **ushort** length)` ⇒ 单次 **≤ 65535 字节** | 150 KB **至少要 3 次** |
+| **协议** | Modbus TCP：**125 寄存器 = 250 字节/次**（`count > 125` 直接拒）| 150 KB 在 Modbus 上 **≥ 600 次** |
+| **设备地址空间** | 多数 PLC 的 D 区 ≈ **D0..D32767**（32,768 字 = **64 KB**）| **150 KB 需要 75,000 字 ⇒ 单区装不下** |
+
+> 实测（本仓仿真器 `melsec-mc`）：**1000 工位(30 KB) ✅ / 2000 工位(60 KB) ✅ / 2200 工位(66 KB) ❌**
+> 第 264 块起报 `4031 起始设备号+点数过长` / `C056 起始设备号超出可设范围`。
+>
+> ⇒ **5000 × 30 B 的正确解法是「拆到多个设备区/多台 PLC」**（按产线/工段分段），
+> 而不是找一个"能一次读 150 KB"的 API —— **没有这样的 API，也不该有**。
+
+**推荐做法（示例即按此实现）**：把区域切成 **N 个"块标签"**（≤ 协议/地址空间上限），
+逐块 `ReadBytes` → **`for` 循环按 30 字节切站位 → 映射到自己的类**。
+
+实测（2000 工位 / 240 B/块）：**250 块**，读耗时 **27 ms（≈2.1 MB/s）**、写 **128 ms**，**2000 个站位全部映射正确**。
+
+> **为什么不把这件事做进 Engine**：`ReadBlockBuilder` 已经会按协议上限自动合并相邻标签；
+> 而「30 字节 → 业务类」是**业务 schema**（字段/字节序/缩放/位域每个项目都不同）⇒ 属**应用层**。
+> 详见 `ZL.PlcBase` 的 `docs/748` 与本次评估结论。
+
+→ **[BulkStationMapExample.cs](./samples/DriverOnly/BulkStationMapExample.cs)** ⭐
+
 ---
 
 ## 核心功能 → 看哪个示例

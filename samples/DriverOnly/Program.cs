@@ -31,6 +31,10 @@ return protocol switch
     "melsec" or "mitsubishi" or "mc" => MelsecExample.Run(host, ParsePort(args, 32000)),
     // ⭐ 进阶：数组读写 + 原始字节块「自己解析」+ 格式化字符串写（全部走 IPlcDevice 契约）
     "arrays" or "array" or "raw" => ArrayAndRawExample.Run(host, ParsePort(args, 32000)),
+    // ⭐ 大场景：5000 工位 × 30 字节 = 150 KB，分块读 + for 循环映射（--stations / --block-bytes 可调）
+    "bulk" or "stations" => BulkStationMapExample.Run(
+        host, ParsePort(args, 32000), ParseInt(args, "--stations", 2000), ParseInt(args, "--block-bytes", 240),
+        ParseInt(args, "--base-word", 1000), args.Contains("--force")),
     _ => Help()
 };
 
@@ -42,6 +46,7 @@ static int Help()
     Console.WriteLine("  dotnet run --project samples/DriverOnly -f net8.0 -- --protocol omron");
     Console.WriteLine("  dotnet run --project samples/DriverOnly -f net8.0 -- --protocol melsec");
     Console.WriteLine("  dotnet run --project samples/DriverOnly -f net8.0 -- --protocol arrays   # 数组 + 字节块 + 字符串");
+    Console.WriteLine("  dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk     # 整块读+映射（默认 2000 工位=60KB；5000 需 --force，见预检）");
     Console.WriteLine();
     Console.WriteLine("可选: --ip 127.0.0.1  --port <端口>");
     return 1;
@@ -49,6 +54,9 @@ static int Help()
 
 static int ParsePort(string[] args, int fallback)
     => int.TryParse(GetArg(args, "--port", string.Empty), out var p) ? p : fallback;
+
+static int ParseInt(string[] args, string name, int fallback)
+    => int.TryParse(GetArg(args, name, string.Empty), out var v) ? v : fallback;
 
 static string GetArg(string[] args, string name, string fallback)
 {
