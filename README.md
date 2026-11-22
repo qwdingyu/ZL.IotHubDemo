@@ -170,6 +170,21 @@ dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk
 
 → **[BulkStationMapExample.cs](./samples/DriverOnly/BulkStationMapExample.cs)** ⭐
 
+**西门子 S7-1500 版**（同一场景的另一条线 —— **项目选西门子的原因就在这里**）：
+
+```bash
+plcsim --protocols siemens-s7 --ports s7=31002 --allow s7=db:100-104 --headless --auto-start
+dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk-s7 --stations 1000
+```
+
+- **每 DB ≤ 64 KB**（标准/非优化 DB，绝对地址 `DBn.DBBx` 的要求），但 **DB 可以有多个** ⇒ **同一台 PLC 内**用 5 个 DB 装下 150 KB
+- **布局**：每 DB 1000 工位 = 30,000 字节 ⇒ 5000 工位 = DB100..DB104
+- **S7 驱动自动按 PDU 分片**（`MaxReadLength = PDU − 28`）⇒ 调用方直接请求 30,000 字节，**不用手工切块**（与 MC 版不同）
+- 实测：写 1 DB 190 ms、读 1 DB + 映射 **11–16 ms**、1000 站位校验 **全部正确**
+- ⚠️ **仿真器限制**：同会话连写多个 DB 时**只保留第一个** DB 的数据（真机无此问题）⇒ 仿真器上用单 DB 验证
+
+→ **[BulkStationMapS7Example.cs](./samples/DriverOnly/BulkStationMapS7Example.cs)** ⭐
+
 ---
 
 ## 核心功能 → 看哪个示例
