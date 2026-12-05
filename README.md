@@ -5,7 +5,7 @@
 
 本仓库是官方示例，每个示例都能独立编译运行，可以直接拷进你的项目。
 
-> ✅ **只依赖 NuGet 2.3.0**：全部示例使用 `PackageReference`（`ZL.IotEngine` / `ZL.IotDriver` / `ZL.IotHub.Server`），
+> ✅ **只依赖 NuGet 2.4.1**：全部示例使用 `PackageReference`（`ZL.IotEngine` / `ZL.IotDriver` / `ZL.IotHub.Server`），
 > **没有任何 `ProjectReference`** ⇒ 在 GitHub clone 后 `dotnet restore` 即可，不需要主仓源码。
 > 版本单一真源：根目录 [`Directory.Build.props`](./Directory.Build.props) 的 `IotEngineVersion` / `IotServerVersion`。
 
@@ -78,7 +78,7 @@ dotnet run -f net8.0 -- --config 我的设备.xml
 如果你已经有自己的调度器、线程池、数据库、日志和重连逻辑，**只想拿驱动直接读写 PLC**：
 
 ```bash
-dotnet add package ZL.IotDriver --version 2.3.0
+dotnet add package ZL.IotDriver --version 2.4.1
 ```
 
 ```csharp
@@ -96,24 +96,19 @@ var value = plc.ReadInt16("DB1.DBW2");
   **[DriverOnly](./samples/DriverOnly)** ⭐
 
 
-> [!][!] **版本要求（2026-11-22 起，很重要）**
+> [!] **版本要求：2.4.1**（2026-12-05）
 >
 > 本节及以下涉及 `ReadArray` / `WriteArray` / `WriteBytes` / `WriteString` 的示例，
-> **都需要"下一版本"的包**（`ZL.IotDriver` 里的 `ZL.IotAbstraction` 依赖会一并升级）：
+> **都已在 2.4.1 的契约里**（`ZL.IotDriver` 依赖的 `ZL.IotAbstraction` 2.4.1 一并升级）：
 >
-> | 用到的 API | 在 **已发布的 2.3.0** 里 | 在**下一版本** |
+> | 用到的 API | 2.3.0 及以前 | **2.4.1（当前）** |
 > |---|---|---|
-> | `IPlcDevice.WriteBytes` / `WriteString`（同步）| ❌ **不存在**（只能写 `Write(addr, byte[])`）| ✅ 契约成员 |
-> | `ReadArray<T>` / `WriteArray<T>` 扩展 | ❌ **在 `ZL.IotEngine.Orchestration`** ⇒ 只装 Driver **拿不到** | ✅ 已搬到 `ZL.IotAbstraction.Orchestration` |
-> | `WriteString`（`StringKind` 5 参）| ⚠️ 是 `ZL.IotEngine` 里的**扩展方法**（靠接口分派 + 兜底）| ✅ 契约成员，不支持的格式明确 `Fail` |
+> | `IPlcDevice.WriteBytes` / `WriteString`（同步）| ❌ 不存在（只能写 `Write(addr, byte[])`）| ✅ 契约成员 |
+> | `ReadArray<T>` / `WriteArray<T>` 扩展 | ❌ 在 `ZL.IotEngine.Orchestration` ⇒ 只装 Driver **拿不到** | ✅ 在 `ZL.IotAbstraction.Orchestration` |
+> | `WriteString`（`StringKind` 5 参）| ⚠️ `ZL.IotEngine` 里的扩展方法（靠接口分派 + 兜底）| ✅ 契约成员，不支持的格式明确 `Fail` |
 >
-> ⇒ **所以：在"下一版本"发布前，本示例工程无法编译**（这是**刻意的** —— 它演示的就是新 API）。
-> **发布前想跑**：用最后一个可编译提交 ——
-> ```bash
-> git checkout c70e657      # 该提交只含 2.3.0 可用的示例
-> dotnet run --project samples/DriverOnly -f net8.0 -- --protocol s7
-> ```
-> **发布后**：把 `Directory.Build.props` 的 `IotEngineVersion` 升到新版即可，无需改代码。
+> 历史：2.4.0 发布前，本示例工程无法编译（它演示的就是新 API），
+> 当时可退回 `git checkout c70e657`（只含 2.3.0 可用的示例）。
 
 ### 数组 / 原始字节块 / 字符串（**契约收归后的版本**起）
 
@@ -141,7 +136,7 @@ plc.WriteString("D300", "HELLO", StringKind.Raw, 8, Encoding.ASCII); // 格式�
 ```
 
 > **`WriteBytes` / `WriteString` 已是 `IPlcDevice` 的契约成员**（契约收归后的版本起；
-> 本文按 **2.4.0** 表述，**版本号以实际发布为准**，若定为 2.3.1 请同步替换）。
+> 本文按 **2.4.1** 表述，**版本号以实际发布为准**，若定为 2.3.1 请同步替换）。
 > 2.3.0 及以前：`WriteString` 是**扩展方法**，且在 **`ZL.IotEngine/Orchestration/`** 里⇒ 只装 Driver 时**拿不到**（必须额外引 `ZL.IotEngine` 并 `using ZL.IotEngine.Orchestration;`）；它内部还按能力接口分派、未实现时走兜底，
 > 而**同步 `WriteBytes` 根本不在契约里**（只能写 `Write(addr, byte[])`）⇒ 接口变量上 `plc.WriteBytes(...)` **编译不过**。
 > 现在两者都是契约成员 ⇒ 任意实现 `IPlcDevice` 的驱动都提供，**不支持的格式会明确返回 `Fail` 并说明原因**（不会静默按 Raw 写出）。
@@ -295,7 +290,7 @@ new TagItem {
 
 > ✅ **版本边界（2026-11-08）**：本节描述的"断网后 `IsConnected` 恒 `true`"缺陷
 > **已在 2.2.20 修复**（断网 ⇒ 隔离清空计划 ⇒ 明确标记断开；重连后自动恢复）。
-> **示例当前版本：2.3.0** ⇒ 用本仓构建的直接受益 ✓；仍 pin 2.2.19 的项目请升级。
+> **示例当前版本：2.4.1** ⇒ 用本仓构建的直接受益 ✓；仍 pin 2.2.19 的项目请升级。
 > 以下实测记录保留，作为「为什么 2.2.19 上必须用质量码」的依据 ✓。
 
 实测（2026-11-07，杀仿真器进程模拟断网，观察 60 秒）：
@@ -406,7 +401,7 @@ ZL.License.LicenseException: Linux 机器指纹采集失败，无法继续授权
  ---> System.UnauthorizedAccessException: Access to the path '/sys/class/dmi/id/product_uuid' is denied.
 ```
 
-原因：`ZL.License 2.3.0` 发现 `/sys/class/dmi/id/product_uuid` 存在就去读，但该文件在容器里通常是 root-only。
+原因：`ZL.License 2.4.1`（2.3.0 同样）发现 `/sys/class/dmi/id/product_uuid` 存在就去读，但该文件在容器里通常是 root-only。
 这不是授权绕过，只是容器环境的文件权限问题。二选一：
 
 ```bash
@@ -448,11 +443,22 @@ dotnet run -f net8.0 -- --config ./我的设备.xml
 
 ---
 
+## 2.4.1 同步记录（2026-12-05）
+
+- 全部示例引用升级到 **2.4.1**（`PackageReference`；`IotEngineVersion` / `IotServerVersion` 单一真源）。
+- `net8.0` + `net48` 全解决方案构建：**0 warning / 0 error**。
+- 实测通过：QuickStart、StringIO、ArrayIO、BatchRead、Events、Modbus、DriverOnly（S7/Modbus/Omron/Melsec）、
+  OpcUaClient、OpcUaServer（health + REST `batch-write?verify=true` + OPC UA 读回 `Setpoint=66.5`）。
+- 2.4.0 的 `ZL.IotHub.Server` 包因混淆清空参数名，Minimal API 启动即崩；
+  **2.4.1 已将 Server 退出混淆**（与 2.3.0 实际产物形态一致），根因见主仓 `docs/802`。
+
+---
+
 ## 环境
 
 | 项 | 说明 |
 | --- | --- |
 | .NET | 8.0 及以上（产品本身支持 `netstandard2.0` / `net48` / `net8.0` / `net10.0`）|
 | 端口 | macOS/Linux 上 < 1024 的端口需要 root，示例统一用 31002 这类大端口 |
-| 产品包 | [`ZL.IotEngine`](https://www.nuget.org/packages/ZL.IotEngine) / [`ZL.IotDriver`](https://www.nuget.org/packages/ZL.IotDriver) / [`ZL.IotHub.Server`](https://www.nuget.org/packages/ZL.IotHub.Server) **2.3.0** |
+| 产品包 | [`ZL.IotEngine`](https://www.nuget.org/packages/ZL.IotEngine) / [`ZL.IotDriver`](https://www.nuget.org/packages/ZL.IotDriver) / [`ZL.IotHub.Server`](https://www.nuget.org/packages/ZL.IotHub.Server) **2.4.1** |
 | 许可 | 见 [LICENSE](./LICENSE) |

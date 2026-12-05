@@ -10,7 +10,7 @@
 
 ```bash
 # 0) 装仿真器（只做一次）
-dotnet tool install -g PlcSimulator.Cli --version 2.2.14
+dotnet tool install -g PlcSimulator.Cli --version 2.2.15
 
 # 1) 窗口 1：起 S7 仿真器
 plcsim --protocols siemens-s7 --ports s7=31002 --headless --auto-start
@@ -35,7 +35,7 @@ dotnet run --project samples/DriverOnly -f net8.0 -- --protocol s7
 
 ```bash
 # 在你自己的项目目录里执行
-dotnet add package ZL.IotDriver --version 2.3.0
+dotnet add package ZL.IotDriver --version 2.4.1
 ```
 
 **不需要** `ZL.IotEngine`。
@@ -53,7 +53,7 @@ dotnet add package ZL.IotDriver --version 2.3.0
 安装仿真器（可选）：
 
 ```bash
-dotnet tool install -g PlcSimulator.Cli --version 2.2.14
+dotnet tool install -g PlcSimulator.Cli --version 2.2.15
 plcsim --help
 ```
 
@@ -189,7 +189,7 @@ dotnet run --project samples/DriverOnly -f net8.0 -- \
 
 ## 四、只装 Driver 时，字符串怎么写？
 
-**契约收归后（本文按 2.4.0 表述，以实际发布为准）**：`WriteString` 是 `IPlcDevice` 的**契约成员**（同步 + 异步）⇒ **任何驱动都提供**，
+**契约收归后（本文按 2.4.1 表述，以实际发布为准）**：`WriteString` 是 `IPlcDevice` 的**契约成员**（同步 + 异步）⇒ **任何驱动都提供**，
 不再有"这个驱动有没有"的问题，只剩"**这个驱动支持哪些 `StringKind`**"。
 
 | 驱动 | 字符串读 | 字符串写（`WriteString` 支持的格式） |
@@ -233,24 +233,19 @@ var text = plc.ReadString("D10", 8, Encoding.ASCII);
 
 ---
 
-> [!][!] **版本要求（2026-11-22 起，很重要）**
+> [!] **版本要求：2.4.1**（2026-12-05）
 >
 > 本节及以下涉及 `ReadArray` / `WriteArray` / `WriteBytes` / `WriteString` 的示例，
-> **都需要"下一版本"的包**（`ZL.IotDriver` 里的 `ZL.IotAbstraction` 依赖会一并升级）：
+> **都已在 2.4.1 的契约里**（`ZL.IotDriver` 依赖的 `ZL.IotAbstraction` 2.4.1 一并升级）：
 >
-> | 用到的 API | 在 **已发布的 2.3.0** 里 | 在**下一版本** |
+> | 用到的 API | 2.3.0 及以前 | **2.4.1（当前）** |
 > |---|---|---|
-> | `IPlcDevice.WriteBytes` / `WriteString`（同步）| ❌ **不存在**（只能写 `Write(addr, byte[])`）| ✅ 契约成员 |
-> | `ReadArray<T>` / `WriteArray<T>` 扩展 | ❌ **在 `ZL.IotEngine.Orchestration`** ⇒ 只装 Driver **拿不到** | ✅ 已搬到 `ZL.IotAbstraction.Orchestration` |
-> | `WriteString`（`StringKind` 5 参）| ⚠️ 是 `ZL.IotEngine` 里的**扩展方法**（靠接口分派 + 兜底）| ✅ 契约成员，不支持的格式明确 `Fail` |
+> | `IPlcDevice.WriteBytes` / `WriteString`（同步）| ❌ 不存在（只能写 `Write(addr, byte[])`）| ✅ 契约成员 |
+> | `ReadArray<T>` / `WriteArray<T>` 扩展 | ❌ 在 `ZL.IotEngine.Orchestration` ⇒ 只装 Driver **拿不到** | ✅ 在 `ZL.IotAbstraction.Orchestration` |
+> | `WriteString`（`StringKind` 5 参）| ⚠️ `ZL.IotEngine` 里的扩展方法（靠接口分派 + 兜底）| ✅ 契约成员，不支持的格式明确 `Fail` |
 >
-> ⇒ **所以：在"下一版本"发布前，本示例工程无法编译**（这是**刻意的** —— 它演示的就是新 API）。
-> **发布前想跑**：用最后一个可编译提交 ——
-> ```bash
-> git checkout c70e657      # 该提交只含 2.3.0 可用的示例
-> dotnet run --project samples/DriverOnly -f net8.0 -- --protocol s7
-> ```
-> **发布后**：把 `Directory.Build.props` 的 `IotEngineVersion` 升到新版即可，无需改代码。
+> 历史：2.4.0 发布前本示例无法编译（它演示的就是新 API），当时可退回
+> `git checkout c70e657`（只含 2.3.0 可用的示例）。
 
 ---
 
@@ -416,17 +411,13 @@ plc.Write(address, byte[]);
 | Omron FINS | `D0.0`（位）/ `D1`（字）/ `D2`（双字） | `D` 区按字；位用 `.0` |
 | Mitsubishi MC | `M0`（位）/ `D0`（字）/ `D1`（双字） | 前缀齐全：`D/M/W/X/Y/L/B/F/V/S/R/ZR`… |
 
-> ⚠️ **NuGet 2.3.0 的 Modbus 5 位线圈地址（`00001` / `00002`）不要用于 `ReadBool`。**
-> 实测：`Write("00001", true)` 落到**线圈偏移 0**（写路径做了一基归一），
-> 而 `ReadBool("00001")` 读**线圈偏移 1**（位读路径未做一基归一）⇒ 写 A 点、读 B 点。
-> **源码已修复**（`a5f0a3f`），但 **2.3.0 包仍是旧行为**。
-> 在 2.3.0 上请改用**裸数字 `0` / `1`（0 基）**，位读写就一致；
-> 下个版本发布后，`00001` 与 `0` 会指向同一线圈。
+> [!] **Modbus 一基地址 / DI 的坑：2.4.1 已修，2.3.0 及以前受影响**
 >
-> ⚠️ 另外，2.3.0 的 `ReadBool` 对 **`1xxxx`（离散输入 DI）**也走 FC1：
-> `ReadBool("10001")` 实际读的是**线圈 10001**，不是 DI 0。
-> 源码已修复（DI 走 FC2），包未发。
-> 2.3.0 上读 DI 请用 `ReadBytesInArea`（**实测可用**）：
+> 2.3.0 及以前实测：`Write("00001", true)` 落到**线圈偏移 0**（写路径做了一基归一），
+> 而 `ReadBool("00001")` 读**线圈偏移 1**（位读路径未做一基归一）⇒ 写 A 点、读 B 点；
+> 且 `ReadBool("10001")` 走 FC1 读**线圈 10001**，不是 DI 0。
+> **2.4.1 已修**（`a5f0a3f`）：`00001` 与 `0` 指向同一线圈，`1xxxx` 走 FC2。
+> 若仍 pin 2.3.0：线圈请用**裸数字 `0` / `1`（0 基）**，DI 请用 `ReadBytesInArea`：
 >
 > ```csharp
 > var di = plc.ReadBytesInArea("DI", 0, 1);      // 1 字节 = 8 位
@@ -437,7 +428,7 @@ plc.Write(address, byte[]);
 > `ReadBytesInArea("DI",0,1)` = `00` ⇒ 两个区确实分开。
 >
 > 📌 **读位区请用 `ReadBool` / `ReadBitsAsync`**；`ReadBytes` 是给寄存器/字节块用的。
-> NuGet 2.3.0 的 Modbus TCP 对「位区 + `ReadBytes`」有长度换算缺陷（源码已修复、包未发），
+> 2.3.0 的 Modbus TCP 对「位区 + `ReadBytes`」有长度换算缺陷（2.4.1 已修），
 > 表现为「返回 N 字节，与请求的 M 字节不符」。
 >
 > ⚠️ **位区地址不要用 `WriteBytes` / `Write(short/int/float)`。**
@@ -506,6 +497,6 @@ new 驱动 → ConnectServer() → ReadXxx() / Write() → ConnectClose()
 
 ## 十一、口径
 
-- 本文所有“实测”均指 **macOS + PlcSimulator 2.2.14 + ZL.IotDriver 2.3.0**；
+- 本文所有“实测”均指 **macOS + PlcSimulator 2.2.15 + ZL.IotDriver 2.4.1**；
 - 真机行为可能与仿真器不同，**以真机为准**；
 - 示例只做「最小可跑通」，不含生产级重连/限流/熔断；这些由调用方或 `ZL.IotEngine` 提供。

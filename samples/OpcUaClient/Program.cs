@@ -54,9 +54,9 @@ Console.WriteLine($"  配置文件：{configPath}");
 Console.WriteLine($"  端点：opc.tcp://{host}:{port}");
 Console.WriteLine();
 
-// 说明：2.3.0 的 NativeDriversPlugin 尚未注册 opcua 协议键，
+// 说明：2.4.1 的 NativeDriversPlugin 仍未注册 opcua 协议键，
 // 所以这里直接使用 OpcUaClientDriver（协议调试/客户端接入的正确形状）。
-// 若后续版本已注册，可改为 DriverFactory.Create(cfg) + Read<T>。
+// 后续若注册，可改为 DriverFactory.Create(cfg) + Read<T>。
 using var driver = new OpcUaClientDriver(host, port);
 var wrote = false;
 try

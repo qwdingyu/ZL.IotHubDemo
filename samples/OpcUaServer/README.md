@@ -101,23 +101,21 @@ dotnet run --project samples/OpcUaClient -f net8.0 -- \
 | **质量码/时间戳** | 值更新走引擎路径，保留真实 `Quality` 与采集时间，不降级成 Good |
 | **一套采集三套出口** | REST / SignalR / OPC UA 共用同一份采集结果，不重复读 PLC |
 
-## 已知限制（2.3.0，务必先读）
+## 已知限制（2.4.1，务必先读）
 
-1. **OPC UA 写入能力按版本区分**：
-   - **NuGet 2.3.0（本示例当前引用）**：OPC UA 节点**只读**；写请走 REST `batch-write`
-     （本示例已验证 66.5 写入并读回）；直接写 OPC UA 节点返回 `BadNotWritable`。
-   - **下一个版本（源码已实现）**：点表显式配置 `AccessMode="ReadWrite"` 的点，
-     OPC UA 客户端可**直接写**；未配置的点仍只读。写入复用同一条 `DeviceManager` 链路
+1. **OPC UA 写入能力**：
+   - 点表显式配置 `AccessMode="ReadWrite"` 的点，OPC UA 客户端可**直接写**；
+     未配置的点仍只读（默认 ReadOnly，fail-safe）。写入复用同一条 `DeviceManager` 链路
      （权限/类型/缓存/审计不重复实现），并可用 `OpcUa:EnableWrite=false` 整体关闭。
-     届时**无需改示例代码**，只需显式配置可写点。
+   - 2.3.0 及以前：OPC UA 节点**全部只读**，写只能走 REST `batch-write`（本示例已验证 66.5 写入并读回）。
 2. **安全策略只支持 `None`（明文）**：仅建议内网/POC；生产需安全策略 + 证书。
    配置非 `None` 会 **fail-loud 取消启动**，不会静默降级成明文。
 3. **启动后动态新增的设备不会自动出现在 OPC UA 地址空间**：
    地址空间只在启动时建一次；需重启服务（或等待动态注册能力）。
 4. **`batch-read?live=true` 的顶层计数**：
    2.3.0 包存在“每个点位 `success=true`、但顶层 `succeeded=0`”的计数缺陷；
-   源码已修复，待下一版发布。示例默认用**缓存读**，写读校验用 `batch-write?verify=true`，
-   不受该缺陷影响。
+   **2.4.1 已修**（2.4.0 的 Server 包不可用；顶层 `success` 仅全部成功才 true，并给出 `succeeded`/`failed` 计数）。
+   示例默认用**缓存读**，写读校验用 `batch-write?verify=true`。
 
 ## 安全提醒
 

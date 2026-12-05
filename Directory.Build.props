@@ -20,8 +20,11 @@
     <!-- 2026-11-08：2.2.19→2.2.20。2.2.20 修复断网后 ConnectionState 冻结
          （IsConnected 恒 true，见 README「质量码」节与主仓 docs/600 A-91~94）；
          升级后 8 个示例全部跑在可信版本上 ✓ -->
-    <IotEngineVersion>2.3.0</IotEngineVersion>
-    <!-- SCADA/OPC UA 网关包版本（OpcUaServer 示例使用；它内部依赖 Engine/Driver 2.3.0） -->
-    <IotServerVersion>2.3.0</IotServerVersion>
+    <!-- 2026-12-05：2.3.0→2.4.1。2.4.1 含 OPC UA Stop 可重试、CIP/ADS 有界建链、
+         松下 W 明确拒绝、HART-IP 严格收帧、标准 Modbus 默认校验 FC、MC CpuSeries；
+         全部示例在 2.4.1 上重新构建并跑通（见 README「2.4.1 同步记录」）-->
+    <IotEngineVersion>2.4.1</IotEngineVersion>
+    <!-- SCADA/OPC UA 网关包版本（OpcUaServer 示例使用；它内部依赖 Engine/Driver 2.4.1） -->
+    <IotServerVersion>2.4.1</IotServerVersion>
   </PropertyGroup>
 </Project>

@@ -27,7 +27,7 @@ jobs:
 
       - name: Install simulator (PlcSimulator.Cli)
         run: |
-          dotnet tool install -g PlcSimulator.Cli --version 2.2.14
+          dotnet tool install -g PlcSimulator.Cli --version 2.2.15
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
 
       - name: Prepare Linux license fingerprint
