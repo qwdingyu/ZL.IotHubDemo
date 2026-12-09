@@ -80,7 +80,7 @@ Console.WriteLine($"【1】已连接（{driver.GetType().Name}），点表 {tags
 // 【2026-11-08 订正 ✗→✓】此处曾写「`Connect()` 只建链，**不启动后台采集**」—— **该论断是错的** ✗
 //   实测（✓ 决定性）：点表来自 `config.Add("Tags", …)` 时，
 //     **只调 `Connect()`（不调 `Start()`）后台采集照样在跑** ✓
-//     （判据：数秒后 `localCache[key].Quality == Good` ✓；实测 2 个标签均在 1.2 秒内变 Good ✓）
+//     （判据：数秒后 `GetTagValue(id).Quality == Good` ✓；实测 2 个标签均在 1.2 秒内变 Good ✓）
 //   正确语义：`Start()` 是给「**构造后再添加标签**」这种模式的统一启动入口 ✓
 //     （`Initialize` → `BuildPlan` → `StartBackgroundTasks` ✓，且**幂等** ✓）
 //   ⇒ 本示例的标签来自 config ⇒ `Start()` **可有可无** ✓；这里保留它只是显式化、无副作用 ✓
@@ -117,9 +117,8 @@ Console.WriteLine("【4】好点照常采集（这就是隔离机制的意义）
 foreach (var (id, kind) in new[] { ("TEMP", "float"), ("COUNT", "short"), ("RUN", "bool") })
 {
     // 质量码是"值是否可信"的唯一依据 ✓
-    //   引擎把最新值+质量放在 `localCache`（`public ConcurrentDictionary<string,TagValue>` ✓）
-    var cacheKey = driver.GenerateCacheKey(driver.Tags[id]);
-    var quality = driver.localCache.TryGetValue(cacheKey, out var tv) ? tv.Quality : TagQuality.Bad;
+    //   用 GetTagValue(id) 直接取"最后值 + 质量"（无需知道缓存键；2.5 起也可用 TryGetCached）
+    var quality = driver.GetTagValue(id)?.Quality ?? TagQuality.Bad;
     var shown = kind switch
     {
         "float" => driver.Read<float>(id).ToString("F0"),
