@@ -7,6 +7,8 @@ obj/
 .idea/
 *.user
 *.suo
+# launchSettings.json 由 IDE 生成，含本机随机端口（如 https://localhost:56108）⇒ 不入库
+**/Properties/launchSettings.json
 
 # 仿真器临时日志
 *.log
