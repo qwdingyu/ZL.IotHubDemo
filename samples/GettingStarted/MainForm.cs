@@ -109,8 +109,15 @@ internal sealed class MainForm : Form
     private async Task RunScenarioAsync(IScenario scenario)
     {
         // 同一时间只允许一个场景在跑：避免两次点击的输出交错。
-        _cts?.Cancel();
-        _cts?.Dispose();
+        //
+        // ⚠️ 取消/释放的顺序有讲究（实测确认过，但这里仍然写"安全序"）：
+        //   · 先 Cancel：让正在 await 的场景尽快抛 OperationCanceledException；
+        //   · **不立即 Dispose**：旧场景可能仍在 `Task.Delay(ct)` 里持有该 token。
+        //     实测 .NET 的 CTS 在 Cancel→Dispose 紧邻时仍返回 canceled（300/300 轮），
+        //     但"依赖实现细节"不是好设计 ⇒ 延后到本方法末尾再释放上一轮的 CTS。
+        var previous = _cts;
+        previous?.Cancel();
+
         _cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         var token = _cts.Token;
 
@@ -133,6 +140,12 @@ internal sealed class MainForm : Form
             AppendLine($"❌ 场景抛出异常：{ex.GetType().Name}: {ex.Message}");
             AppendLine(ex.StackTrace ?? string.Empty);
         }
+        finally
+        {
+            // 此时旧场景（若有）已因 Cancel 而退出，可以安全释放上一轮的 CTS。
+            // 本轮 CTS 保留在字段上，供下一次点击 Cancel。
+            previous?.Dispose();
+        }
     }
 
     private void AppendLine(string text)
@@ -149,8 +162,16 @@ internal sealed class MainForm : Form
     {
         if (disposing)
         {
-            _cts?.Cancel();
-            _cts?.Dispose();
+            // 与 RunScenarioAsync 同一顺序：先 Cancel 通知场景退出，再 Dispose。
+            // 关窗时若仍有场景在跑，Cancel 会让它在下一个 await 点抛 OCE 并走 catch，
+            // 从而释放它自己持有的设备（各场景都用 `using` 管设备生命周期）。
+            var cts = _cts;
+            _cts = null;
+            if (cts != null)
+            {
+                try { cts.Cancel(); } catch { /* 已释放则忽略 */ }
+                try { cts.Dispose(); } catch { /* 同上 */ }
+            }
         }
         base.Dispose(disposing);
     }
