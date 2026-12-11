@@ -34,6 +34,8 @@
     <UseWindowsForms Condition="'$(TargetFramework)' == 'net48' or '$(TargetFramework)' == 'net8.0-windows'">true</UseWindowsForms>
     <DefineConstants Condition="'$(TargetFramework)' == 'net48' or '$(TargetFramework)' == 'net8.0-windows'">$(DefineConstants);WINDOWS_FORMS</DefineConstants>
     <OutputType Condition="'$(TargetFramework)' == 'net8.0'">Exe</OutputType>
+    <!-- net48 没有 Application.SetHighDpiMode：用标准 manifest 声明 PerMonitorV2（Win10+） -->
+    <ApplicationManifest Condition="'$(TargetFramework)' == 'net48'">app.manifest</ApplicationManifest>
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- WinForm 的设计器/旧编译器兼容：net48 默认 C# 7.3，统一到 latest

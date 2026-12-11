@@ -498,6 +498,8 @@ dotnet run -f net8.0 -- --config ./我的设备.xml
 - L-5 修复进包：连接失败三段式、只读写 `ArgumentError/Config/Config.TagReadOnly`、转换失败中文、Modbus 非法地址 `AddressError/Config/Modbus.AddressUnresolved` + 可用区说明。
 - 实跑通过：QuickStart（写 12345 读回一致）、DriverOnly S7/Modbus/Omron/Melsec 四协议、OpcUaClient（仿真器写 42.5 读回）、OpcUaServer（health 3.1.0、REST 写 66.5 verify、OPC UA 读回 66.5）。
 - 仍未验证：Linux/macOS 指纹真机（本机无 Docker/WSL/macOS，见主仓 `docs/842` L-1）。
+- 高 DPI：net8.0-windows `SetHighDpiMode(PerMonitorV2)` + net48 `app.manifest`；
+  目标窗口实测两者 `GetWindowDpiAwarenessContext=2`（DPI-Aware）、DPI=120（125%）。
 
 ---
 

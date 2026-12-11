@@ -50,6 +50,11 @@ internal static class Program
 
 #if WINDOWS_FORMS
         // ── 默认：WinForm 引导页 ──
+        // net8：在创建任何窗口前声明 PerMonitorV2，避免 125%/150% 缩放下位图拉伸发虚。
+        // net48：由 app.manifest 声明（框架没有 SetHighDpiMode）。
+#if NET5_0_OR_GREATER
+        System.Windows.Forms.Application.SetHighDpiMode(System.Windows.Forms.HighDpiMode.PerMonitorV2);
+#endif
         System.Windows.Forms.Application.EnableVisualStyles();
         System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
         System.Windows.Forms.Application.Run(new MainForm());

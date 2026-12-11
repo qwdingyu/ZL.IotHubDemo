@@ -12,6 +12,9 @@ dotnet run -f net8.0-windows        # Windows：图形引导页（需 .NET 8 桌
 dotnet run -f net48                 # 老工控机：WinForm 同款（Win10/11 自带 .NET Framework 4.8）
 ```
 
+> 已适配高 DPI（125% 实测）：net8.0-windows 用 `SetHighDpiMode(PerMonitorV2)`，
+> net48 用标准 `app.manifest`；两个 TFM 实测均为 DPI-Aware，避免位图拉伸发虚。
+
 Linux / CI / 无界面环境：
 
 ```bash
