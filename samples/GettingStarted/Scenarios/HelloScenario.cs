@@ -47,6 +47,22 @@ public sealed class HelloScenario : IScenario
 
         // ── 2. 打开设备（配置错误抛异常；连接失败不抛，用结果判断）───────────
         using var device = IotDevice.Open(config);
+
+        // 🔴 关键：Open 成功 ≠ 已连接。
+        //   配置错（协议拼错/点表缺失）会**抛异常**；但"连不上设备"不抛——
+        //   引擎会保留实例并后台重连，同时把原因放进 LastError。
+        //   ⇒ 必须显式看 IsConnected / LastError，否则用户只会看到后面那句
+        //     晦涩的 "Device 为 null，无法读取"（现场真实踩过）。
+        if (!device.IsConnected)
+        {
+            log("❌ 未连接：");
+            log("   " + device.LastError);
+            log(string.Empty);
+            log("   提示：本场景用 Protocol=\"virtual\"（进程内虚拟 PLC）应当总是连通；");
+            log("        若换成真实设备后看到这里，先按上面的排查建议逐条确认。");
+            return;
+        }
+
         log($"已打开设备，点表 {device.Tags.Count} 个点位");
 
         // ── 3. 写 → 读回（这就是交付前最便宜的一次自检）──────────────────────

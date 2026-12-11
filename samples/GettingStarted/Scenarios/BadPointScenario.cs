@@ -48,6 +48,13 @@ public sealed class BadPointScenario : IScenario
 
         using var device = IotDevice.Open(config);
 
+        // Open 成功 ≠ 已连接：连接失败不抛异常，原因在 LastError。
+        if (!device.IsConnected)
+        {
+            log("❌ 未连接：" + device.LastError);
+            return;
+        }
+
         // ── 注入坏点：让 BAD_1 的每次读取都超时 ──────────────────────────────
         // ⚠️ 这里用 device.Raw 属于 docs/840 §6.3 的**诊断/测试**用途：
         //   生产业务禁止拿 Raw（它绕过 deviceLock 与批量帧）。

@@ -50,6 +50,13 @@ public sealed class StringScenario : IScenario
 
         using var device = IotDevice.Open(config);
 
+        // Open 成功 ≠ 已连接：连接失败不抛异常，原因在 LastError。
+        if (!device.IsConnected)
+        {
+            log("❌ 未连接：" + device.LastError);
+            return;
+        }
+
         const string text = "温度正常";
         var utf8Bytes = Encoding.UTF8.GetByteCount(text);
 

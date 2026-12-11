@@ -27,6 +27,7 @@ internal static class ScenarioCatalog
         new EventsScenario(),
         new StringScenario(),
         new ArrayScenario(),
+        new RealDeviceScenario(),
     };
 }
 

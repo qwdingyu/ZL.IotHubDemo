@@ -53,6 +53,13 @@ public sealed class ConfigFileScenario : IScenario
 
         // ── 2. 一个方法装载：设备 + 点表都从文件来 ─────────────────────────
         using var device = IotDevice.Open(path);
+
+        // Open 成功 ≠ 已连接：连接失败不抛异常，原因在 LastError。
+        if (!device.IsConnected)
+        {
+            log("❌ 未连接：" + device.LastError);
+            return Task.CompletedTask;
+        }
         log(string.Empty);
         // IotDevice.Tags 是只读集合（不是字典）——取 Id 要显式投影。
         var ids = new List<string>();

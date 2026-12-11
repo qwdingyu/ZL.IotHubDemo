@@ -80,6 +80,55 @@ dotnet run -f net8.0 -- --help          # 列出全部场景
 | 07 | 变化上报 | 怎么避免上位机全量轮询 |
 | 08 | 字符串与编码 | 为什么读出来是乱码 |
 | 09 | 数组读写 | 一段连续值怎么一次拿回 |
+| 10 | 接真实设备 | 从虚拟切到真机要改什么（环境变量配置，不改代码） |
+
+---
+
+## 最少要写多少代码
+
+一个能跑通的完整程序（读 + 写 + 读回）**10 行**，没有一行是样板：
+
+```csharp
+using System;
+using ZL.IotEngine.Orchestration;
+using ZL.IotAbstraction.Tag;
+
+var cfg = new DeviceConfig();
+cfg.SetParam("DeviceId", "DEMO");
+cfg.SetParam("Protocol", "virtual");                    // 换真实设备只改这一行 + IP/Port
+cfg.SetParam("Tags", new[] { new TagItem {
+    Id = "COUNT", Address = "D0", DataTypeCode = "short",
+    AccessMode = AccessMode.ReadWrite } });             // 要写才配；不配即默认只读
+
+using var dev = IotDevice.Open(cfg);
+dev.Write("COUNT", (short)12345);
+Console.WriteLine(dev.Read<short>("COUNT").Content);    // 12345
+```
+
+`TagItem` 的 `Enable` / `ScanRate` / `Length` 都有合理默认值，**不用写**。
+
+### 三件必须知道的事（省掉半天调试）
+
+1. **`Open` 成功 ≠ 已连接。**
+   配置错（协议拼错、点表文件缺失）会**抛异常**；但"连不上设备"**不抛**——
+   实例会保留并后台重连，原因在 `LastError`。所以：
+
+   ```csharp
+   using var dev = IotDevice.Open(cfg);
+   if (!dev.IsConnected)
+   {
+       Console.WriteLine(dev.LastError);   // 会告诉你端点/协议/该查什么
+       return;
+   }
+   ```
+
+2. **要写的点位必须显式配 `AccessMode = ReadWrite`。**
+   3.0 起默认只读（fail-safe）。不配就写会拿到 `ArgumentError`，
+   错误信息会写明"点位是只读"。
+
+3. **读失败要判 `IsSuccess`，别用 `ReadOrDefault` 做控制判断。**
+   `ReadOrDefault` 失败时返回 `default`（`bool` 就是 `false`）——
+   与"设备真的停机"无法区分。
 
 ---
 
@@ -131,11 +180,33 @@ var read = device.Read<short>("COUNT");          // DeviceResult<short>，失败
 | 变化上报（替代全量轮询） | `Scenarios/EventsScenario.cs` |
 | 字符串乱码排查 | `Scenarios/StringScenario.cs` |
 | 数组/连续段读写 | `Scenarios/ArrayScenario.cs` |
+| **接自己的真实 PLC** | 见下节「从虚拟切到真机」 |
 | 诊断快照、运行时增删设备 | `Scenarios/DiagnosticsScenario.cs` |
 | 多台设备统一启停、健康表 | `samples/MultiDevice` |
 | 业务壳、运行时增删设备、诊断报告 | `samples/Advanced` |
 | 只装驱动不装引擎 | `samples/DriverOnly` |
 | OPC UA 客户端 / 服务端 | `samples/OpcUaClient` / `samples/OpcUaServer` |
+
+---
+
+## 从虚拟切到真机
+
+前面九个场景都用进程内虚拟 PLC。要连真机，**不用改代码**——场景 10 从环境变量读配置：
+
+```bash
+# Windows PowerShell
+$env:ZL_DEMO_PROTOCOL="siemens-s7"     # 或 modbus-tcp / melsec-mc / omron-fins-tcp …
+$env:ZL_DEMO_IP="192.168.0.10"
+$env:ZL_DEMO_PORT="102"                # S7=102, Modbus TCP=502, 三菱 MC=5000
+$env:ZL_DEMO_ADDRESS="DB1.DBW2"        # S7 例；Modbus 用 HR0；三菱用 D100
+$env:ZL_DEMO_TYPE="short"              # short / int / float / bool / string
+$env:ZL_DEMO_WRITE="1"                 # 可选：做写读回自检
+
+dotnet run -f net8.0-windows -- --headless 10
+```
+
+连不上时 **不要猜**——看 `LastError`，它会给出端点、协议和该查的三件事。
+想先验证代码路径，把 `Protocol` 改回 `virtual` 即可（场景 01）。
 
 ---
 

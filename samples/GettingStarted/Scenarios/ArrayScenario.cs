@@ -62,6 +62,13 @@ public sealed class ArrayScenario : IScenario
 
         using var device = IotDevice.Open(config);
 
+        // Open 成功 ≠ 已连接：连接失败不抛异常，原因在 LastError。
+        if (!device.IsConnected)
+        {
+            log("❌ 未连接：" + device.LastError);
+            return Task.CompletedTask;
+        }
+
         // ── 1. 写一段值 ────────────────────────────────────────────────────
         var values = new short[count];
         for (int i = 0; i < count; i++) values[i] = (short)(100 + i);

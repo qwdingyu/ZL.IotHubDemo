@@ -46,6 +46,13 @@ public sealed class EventsScenario : IScenario
 
         using var device = IotDevice.Open(config);
 
+        // Open 成功 ≠ 已连接：连接失败不抛异常，原因在 LastError。
+        if (!device.IsConnected)
+        {
+            log("❌ 未连接：" + device.LastError);
+            return;
+        }
+
         var changes = new List<string>();
         var gate = new object();
 
