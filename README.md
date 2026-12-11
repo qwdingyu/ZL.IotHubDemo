@@ -24,9 +24,10 @@
 > dotnet run -f net8.0-windows
 > ```
 >
-> 一个窗口，左边点场景、右边看结果。**不需要 PLC、不需要装仿真器** —— 它用进程内的虚拟 PLC。
+> 一个窗口，左边点场景、右边**上交互下日志**。**不需要 PLC、不需要装仿真器** —— 它用进程内的虚拟 PLC。
 > 共 **10 个场景**：01–09 零外部依赖（从 hello → 批量合并 → 坏点隔离 → 诊断运维），
 > 10 演示从虚拟切到真机（只需改环境变量）。
+> 上方交互区可直接读写演示点位（写后自动读回比对），也可**打开真实配置**。
 >
 > 跑通之后再按下面的顺序深入。
 
@@ -34,7 +35,7 @@
 
 | 顺序 | 示例 | 你会得到什么 |
 |---|---|---|
-| 0 | **[GettingStarted](./samples/GettingStarted)** ⭐ | **零依赖引导页**：一个窗口跑 10 个场景（01–09 不用 PLC/仿真器），从 hello 到诊断运维 |
+| 0 | **[GettingStarted](./samples/GettingStarted)** ⭐ | **零依赖引导页**：一个窗口跑 10 个场景（01–09 不用 PLC/仿真器）+ **点表工作台**（读写/质量码/打开真实配置） |
 | 1 | **[QuickStart](./samples/QuickStart)** | **接真实设备的最小闭环**：连上 → 读到值 → 写进去 → 读回一致 |
 | 2 | **[BatchRead](./samples/BatchRead)** | **直接看到核心价值**：300 个点位 → 3 个读取块，请求数减少 99% |
 | 3 | [Events](./samples/Events) / [Modbus](./samples/Modbus) / [ArrayIO](./samples/ArrayIO) / [StringIO](./samples/StringIO) / [BadPointIsolation](./samples/BadPointIsolation) | **按现场问题查**：变化上报、Modbus 地址、数组、字符串编码、坏点隔离 |

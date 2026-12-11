@@ -28,7 +28,8 @@
         net48           → WinForm（net48 只能在 Windows 上跑，但它本身就是 GUI 客户群）
         net8.0-windows  → WinForm（Windows 桌面宿主的现代目标）
         net8.0          → **纯控制台**，供 Linux CI 跑 headless（CI 是 ubuntu-latest）
-      MainForm.cs 用 #if WINDOWS_FORMS 包起来，避免 Linux 目标引用 WinForm 类型。
+      UI 文件（Form/UserControl + 各自 Designer.cs）在非 WinForm TFM 上整体排除，
+      这样 Designer 文件本身可以保持标准写法（不需要 #if 包裹，设计器可直接打开）。
     -->
     <UseWindowsForms Condition="'$(TargetFramework)' == 'net48' or '$(TargetFramework)' == 'net8.0-windows'">true</UseWindowsForms>
     <DefineConstants Condition="'$(TargetFramework)' == 'net48' or '$(TargetFramework)' == 'net8.0-windows'">$(DefineConstants);WINDOWS_FORMS</DefineConstants>
@@ -63,6 +64,17 @@
     -->
     <PackageReference Include="ZL.IotHub.Testing" Version="$(IotEngineVersion)"
                       PrivateAssets="all" />
+  </ItemGroup>
+
+  <!--
+    非 WinForm 目标（net8.0，Linux CI）排除全部 UI 文件：
+    MainForm / TagWorkbenchControl 及其 Designer.cs、以及未来新增的 UI 文件。
+    这样 UI 源码与 Designer 文件都不需要 #if（设计器解析更稳）。
+  -->
+  <ItemGroup Condition="'$(UseWindowsForms)' != 'true'">
+    <Compile Remove="**\*.Designer.cs" />
+    <Compile Remove="MainForm.cs" />
+    <Compile Remove="TagWorkbenchControl.cs" />
   </ItemGroup>
 
 </Project>
