@@ -46,7 +46,8 @@ dotnet run -f net8.0 -- --help          # 列出全部场景
 > var dev = IotDevice.Open("你的设备.xml");
 > workbench.Bind(dev, "产线 A");   // 点表/类型/只读全部自动识别
 > ```
-> 控件是 `TagWorkbenchControl.cs`（纯 WinForms，无第三方依赖），不假设协议：
+> 控件是 `TagWorkbenchControl.cs` + `TagWorkbenchControl.Designer.cs`（逻辑与布局分离，
+> 纯 WinForms、无第三方依赖，Visual Studio 设计器可直接打开），不假设协议：
 > virtual / S7 / Modbus / OPC UA 都用同一套标签语义。
 
 > ⚠️ **WinForm 线程注意（3.0.0）**：`ZL.License` 首次取机器指纹走 WMI 的 sync-over-async，

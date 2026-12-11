@@ -54,6 +54,7 @@ public partial class TagWorkbenchControl : UserControl
     private bool _busy;
     private bool _disposed;
     private string _lastDir;
+    private string _currentConfigPath;   // 当前由"打开配置"打开的路径（用于同文件重载）
     // 输入框"最近一次由程序同步进去的值"：只有它没被用户改过时才允许后续自动同步，
     // 否则会覆盖用户正在输入的内容。
     private string _syncedValue = string.Empty;
@@ -94,6 +95,8 @@ public partial class TagWorkbenchControl : UserControl
     public void Bind(IotDevice device, string caption, bool takeOwnership = false)
     {
         if (device == null) throw new ArgumentNullException(nameof(device));
+        // 已销毁还调用 Bind 属于宿主编程错误：显式抛，避免 takeOwnership=true 的设备被静默泄漏
+        if (_disposed) throw new ObjectDisposedException(nameof(TagWorkbenchControl));
         if (_busy) { ShowStatus("正在读写，稍后再切换设备", WorkbenchStatus.Error); return; }
         BindCore(device, caption, takeOwnership);
     }
@@ -113,6 +116,7 @@ public partial class TagWorkbenchControl : UserControl
 
         _device = device;
         _ownsDevice = takeOwnership;
+        if (!takeOwnership) _currentConfigPath = null;   // 借用的设备不参与"同文件重载"判断
         _deviceLabel.Text = "交互区 · " + (caption ?? "设备") + $"（{_rows.Count} 点" +
                             (device.IsConnected ? "）" : " · 未连接）");
 
@@ -168,30 +172,60 @@ public partial class TagWorkbenchControl : UserControl
     public async Task OpenConfigAsync(string path)
     {
         if (_busy) { ShowStatus("正在读写，稍后再切换设备", WorkbenchStatus.Error); return; }
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        if (string.IsNullOrWhiteSpace(path)) { ShowStatus("❌ 配置文件路径为空", WorkbenchStatus.Error); return; }
+
+        string fullPath;
+        try { fullPath = Path.GetFullPath(path); }
+        catch (Exception ex) { ShowStatus("❌ 配置路径非法：" + ex.Message, WorkbenchStatus.Error); return; }
+        if (!File.Exists(fullPath))
         {
-            ShowStatus("❌ 配置文件不存在：" + path, WorkbenchStatus.Error);
+            ShowStatus("❌ 配置文件不存在：" + fullPath, WorkbenchStatus.Error);
             return;
         }
 
+        // 用户改完 XML 想重新加载同一份文件：此时旧实例还占着 DeviceId，
+        // IotDevice.Open 会拒绝（"已被另一个 IotDevice.Open 持有"）⇒ 先释放自有的旧实例。
+        // 沙箱是宿主借出的（_ownsDevice=false），不会被这里释放。
+        if (_ownsDevice && string.Equals(fullPath, _currentConfigPath, StringComparison.OrdinalIgnoreCase))
+            Unbind();
+
         SetBusy(true);
-        ShowStatus("正在打开 " + Path.GetFileName(path) + " …");
+        ShowStatus("正在打开 " + Path.GetFileName(fullPath) + " …");
         try
         {
             IotDevice device;
             try
             {
                 // 配置非法（协议拼错/点表缺失）会抛；连接失败不抛（IsConnected=false + LastError）
-                device = await Task.Run(() => IotDevice.Open(path)).ConfigureAwait(true);
+                device = await Task.Run(() => IotDevice.Open(fullPath)).ConfigureAwait(true);
             }
             catch (Exception ex)
             {
-                ShowStatus($"❌ 打开失败（{Path.GetFileName(path)}）：{ex.Message}", WorkbenchStatus.Error);
+                ShowStatus($"❌ 打开失败（{Path.GetFileName(fullPath)}）：{ex.Message}", WorkbenchStatus.Error);
                 return;   // 当前设备与表格保持不变
             }
 
-            var caption = Path.GetFileName(path);
-            BindCore(device, caption, takeOwnership: true);
+            // 打开是异步的：期间用户可能已关窗 ⇒ 不能把新设备绑定到已销毁的控件上
+            if (_disposed)
+            {
+                try { device.Dispose(); } catch { /* 忽略 */ }
+                return;
+            }
+
+            var caption = Path.GetFileName(fullPath);
+            try
+            {
+                BindCore(device, caption, takeOwnership: true);
+            }
+            catch (Exception ex)
+            {
+                // 绑定失败：新设备要释放，否则泄漏授权名额/连接
+                try { device.Dispose(); } catch { /* 忽略 */ }
+                ShowStatus($"❌ 绑定失败（{caption}）：{ex.Message}", WorkbenchStatus.Error);
+                return;
+            }
+
+            _currentConfigPath = fullPath;
             ShowStatus(device.IsConnected
                     ? $"✅ 已加载 {caption}（{device.Tags.Count} 点）"
                     : $"⚠️ 已加载 {caption}，但未连接：{device.LastError}",
@@ -239,7 +273,15 @@ public partial class TagWorkbenchControl : UserControl
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
         _lastDir = Path.GetDirectoryName(dialog.FileName);
-        await OpenConfigAsync(dialog.FileName);
+        try
+        {
+            await OpenConfigAsync(dialog.FileName);
+        }
+        catch (Exception ex)
+        {
+            // async void 不能把异常抛给消息循环（会弹应用级异常框）
+            ShowStatus($"❌ 打开配置异常：{ex.GetType().Name}: {ex.Message}", WorkbenchStatus.Error);
+        }
     }
 
     private void OnAutoRefreshChanged(object sender, EventArgs e)
@@ -402,7 +444,9 @@ public partial class TagWorkbenchControl : UserControl
             {
                 ShowStatus($"✅ 写入 {FormatValue(converted)} → 读回 {FormatValue(result.ReadBack)}（一致）",
                     WorkbenchStatus.Success);
-                SetValueBox(FormatValue(result.ReadBack), force: true);
+                // 写入期间用户可能已切到别的行：只回填"仍是写入目标"的那一行
+                if (ReferenceEquals(row, _selected))
+                    SetValueBox(FormatValue(result.ReadBack), force: true);
             }
             else
             {
@@ -474,6 +518,7 @@ public partial class TagWorkbenchControl : UserControl
     /// </summary>
     private void SetValueBox(string value, bool force)
     {
+        if (_disposed) return;   // 窗口已关，异步操作的最后一步不能再碰控件
         var text = value == TagRow.Placeholder ? string.Empty : value;
         if (!force && _valueBox.Text != _syncedValue) return;
         _valueBox.Text = text;
@@ -482,6 +527,7 @@ public partial class TagWorkbenchControl : UserControl
 
     private void SetEditingEnabled(bool enabled)
     {
+        if (_disposed) return;
         var writable = enabled && _selected?.IsWritable == true;
         _valueBox.Enabled = writable;
         _writeButton.Enabled = writable;
@@ -491,6 +537,7 @@ public partial class TagWorkbenchControl : UserControl
     private void SetBusy(bool busy)
     {
         _busy = busy;
+        if (_disposed) return;   // Dispose 之后不再碰任何控件
         _openButton.Enabled = !busy;
         _sandboxButton.Enabled = !busy;
         SetEditingEnabled(!busy);

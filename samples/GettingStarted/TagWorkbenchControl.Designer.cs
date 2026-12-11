@@ -85,7 +85,7 @@ namespace ZL.IotHub.Sample.GettingStarted
             //
             this._deviceLabel.AutoEllipsis = true;
             this._deviceLabel.Dock = DockStyle.Fill;
-            this._deviceLabel.Font = new Font("Microsoft Sans Serif", 8.25F, FontStyle.Bold);
+            this._deviceLabel.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             this._deviceLabel.Text = "交互区 · 未绑定设备";
             this._deviceLabel.TextAlign = ContentAlignment.MiddleLeft;
             //
@@ -262,8 +262,10 @@ namespace ZL.IotHub.Sample.GettingStarted
             //
             // TagWorkbenchControl
             //
-            this.AutoScaleDimensions = new SizeF(6F, 12F);
+            // 显式统一字体，理由同 MainForm：两个 TFM 的默认字体不同（6x12 vs 7x17）。
+            this.AutoScaleDimensions = new SizeF(7F, 15F);
             this.AutoScaleMode = AutoScaleMode.Font;
+            this.Font = new Font("Segoe UI", 9F);
             this.Controls.Add(this._grid);
             this.Controls.Add(this._bottomLayout);
             this.Controls.Add(this._headerLayout);

@@ -77,9 +77,19 @@ internal sealed partial class MainForm : Form
         _workbench.ShowStatus("正在准备演示设备（首次会取机器指纹，约 1–3 秒）…");
         try
         {
-            _sandbox = await Task.Run(() => CreateSandboxDevice()).ConfigureAwait(true);
+            var sandbox = await Task.Run(() => CreateSandboxDevice()).ConfigureAwait(true);
+            if (IsDisposed)
+            {
+                // 用户在"首次取指纹 1–3 秒"内就关窗：新设备还没挂到字段上，必须在这里释放
+                try { sandbox.Dispose(); } catch { /* 忽略 */ }
+                return;
+            }
+
+            _sandbox = sandbox;
             _workbench.UseSandbox(_sandbox, "virtual 演示设备（独立于场景，随便写）");
-            var seedError = await Task.Run(() => SeedSandbox(_sandbox)).ConfigureAwait(true);
+            // 闭包捕获局部变量：关窗时 DisposeSandbox 会把字段置 null，不能让 Task 读到 null
+            var seedTarget = sandbox;
+            var seedError = await Task.Run(() => SeedSandbox(seedTarget)).ConfigureAwait(true);
             _workbench.ShowStatus(
                 seedError == null
                     ? "✅ 演示设备已就绪：选中一行 → 填值 → 「写入并读回」"
@@ -183,7 +193,9 @@ internal sealed partial class MainForm : Form
             catch (InvalidOperationException) { /* 窗口正在关闭 */ }
             return;
         }
-        _output.AppendText(text + Environment.NewLine);
+        try { _output.AppendText(text + Environment.NewLine); }
+        catch (ObjectDisposedException) { /* 窗体正在销毁 */ }
+        catch (InvalidOperationException) { /* 句柄已销毁 */ }
     }
 
     /// <summary>取消正在跑的场景（可重复调用）。</summary>

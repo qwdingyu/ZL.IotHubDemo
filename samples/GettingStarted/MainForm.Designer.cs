@@ -103,8 +103,11 @@ namespace ZL.IotHub.Sample.GettingStarted
             //
             // MainForm
             //
-            this.AutoScaleDimensions = new SizeF(6F, 12F);
+            // 显式统一字体：net48 默认 MS Sans Serif 8.25(6x12)，net8 默认 Segoe UI 9(7x17)；
+            // 不统一会让 AutoScaleDimensions 在一个 TFM 上把窗口放大/缩小。
+            this.AutoScaleDimensions = new SizeF(7F, 15F);
             this.AutoScaleMode = AutoScaleMode.Font;
+            this.Font = new Font("Segoe UI", 9F);
             this.Controls.Add(this._rightPanel);
             this.Controls.Add(this._buttonPanel);
             this.Controls.Add(this._topBar);
