@@ -30,7 +30,7 @@ namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 /// set ZL_DEMO_PROTOCOL=modbus-tcp
 /// set ZL_DEMO_IP=192.168.0.20
 /// set ZL_DEMO_PORT=502
-/// set ZL_DEMO_ADDRESS=HR0
+/// set ZL_DEMO_ADDRESS=0
 /// </code>
 /// 然后运行 `--headless 10`（或点按钮）。
 /// </para>
@@ -42,7 +42,7 @@ namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 /// </summary>
 public sealed class RealDeviceScenario : IScenario
 {
-    public string Title => "10 接真实设备：改环境变量即可";
+    public string Title => "11 接真实设备：改环境变量即可";
 
     public string Description => "用环境变量配置真机（协议/IP/端口/地址），不改代码。未配置时只打印引导。";
 
@@ -64,6 +64,8 @@ public sealed class RealDeviceScenario : IScenario
             log("       ZL_DEMO_ADDRESS  = 一个点位地址（S7: DB1.DBW0；Modbus: 0；三菱: D100）");
             log("       ZL_DEMO_TYPE     = short | int | float | bool | string（默认 short）");
             log("       ZL_DEMO_WRITE    = 1（可选：做写读回自检，仅对可写点）");
+            log("       字符串额外：ZL_DEMO_LENGTH（字节，默认 32）/ ZL_DEMO_ENCODING（默认 UTF-8）/");
+            log("                    ZL_DEMO_STRING_KIND（默认 Raw；S7 用 S7String）");
             log("  2) 重新运行本场景：GettingStarted --headless 10");
             log("  3) 连不上时按提示的三条排查：端点 / 协议键 / 先用 virtual 验证代码。");
             log(string.Empty);
@@ -86,6 +88,18 @@ public sealed class RealDeviceScenario : IScenario
             DataTypeCode = type,
             AccessMode = doWrite ? AccessMode.ReadWrite : AccessMode.ReadOnly,
         };
+        if (type == "string")
+        {
+            // 字符串不能只给 DataTypeCode：容量/编码/布局必须显式，否则真实 S7 上写读不可控。
+            tag.Length = int.TryParse(Env("ZL_DEMO_LENGTH"), out var len) ? len : 32;
+            tag.StringEncoding = Env("ZL_DEMO_ENCODING") ?? "UTF-8";
+            tag.StringKind = StringKind.Raw;   // 跨协议安全默认；S7 可设 ZL_DEMO_STRING_KIND=S7String
+            if (!string.IsNullOrWhiteSpace(Env("ZL_DEMO_STRING_KIND"))
+                && Enum.TryParse(Env("ZL_DEMO_STRING_KIND"), ignoreCase: true, out StringKind kind))
+            {
+                tag.StringKind = kind;
+            }
+        }
 
         var cfg = new DeviceConfig();
         cfg.SetParam("DeviceId", "REAL-DEVICE");

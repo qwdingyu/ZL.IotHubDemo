@@ -55,7 +55,7 @@ namespace ZL.IotHub.Sample.GettingStarted
             this._titleLabel.AutoSize = true;
             this._titleLabel.ForeColor = Color.DimGray;
             this._titleLabel.Location = new Point(8, 9);
-            this._titleLabel.Text = "选左边场景 → 下方看输出；上方交互区可读写演示点位，也可打开真实配置。01–09 零依赖，10 需真机。";
+            this._titleLabel.Text = "选左边场景 → 下方看输出；上方交互区可读写演示点位，也可打开真实配置。01–10 零依赖，11 需真机。";
             //
             // _clearButton
             //

@@ -19,8 +19,8 @@ dotnet run -f net48                 # 老工控机：WinForm 同款（Win10/11 �
 dotnet run -f net8.0 -- --headless   # Linux / CI / 无界面环境
 ```
 
-- **左侧 10 个场景按钮**，右侧**上交互、下日志**；
-- **01–09 零外部依赖**（进程内 VirtualPlc，不用 PLC/仿真器），10 演示从虚拟切真机；
+- **左侧 11 个场景按钮**，右侧**上交互、下日志**；
+- **01–10 零外部依赖**（进程内 VirtualPlc，不用 PLC/仿真器），11 演示从虚拟切真机；
 - 上方**点表工作台**可看值/质量/时间、写入并自动读回比对，也可打开真实 XML/JSON 配置；
 - 已适配高 DPI；`MainForm` / `TagWorkbenchControl` 均为标准 `Designer.cs`，设计器可直接打开。
 
@@ -36,7 +36,7 @@ dotnet run -f net8.0 -- --headless   # Linux / CI / 无界面环境
 | **[StringIO](./samples/StringIO)** | 被中文/编码/S7 STRING 折磨过的现场 | 真实 S7 STRING 写读、容量、2 字节头、GBK/UTF-8 跨 TFM 差异 |
 | **[BatchRead](./samples/BatchRead)** | 做性能调优/验收的集成商 | `--live` 连接后重规划、`--record-bytes`、`--max-block-size`，附 5000×30 字节实测表 |
 | **[Modbus](./samples/Modbus)** | Modbus 现场 | 线圈/寄存器同址不同区、站号、寻址模式、地址写法 |
-| **[Advanced](./samples/Advanced)** | 交付/运维阶段 | 业务壳 `GetDeviceRoot<T>`、`TryRead`、`DataCollected`、`Overrun`、`TryStart`、分级写队列 |
+| **[Advanced](./samples/Advanced)** | 交付/运维阶段 | 业务壳 `GetDeviceRoot<T>`、`TryRead`、`DataCollected`、`Overrun`、`TryStart`（分级写队列等进阶 API 见样本 README） |
 | **[DriverOnly](./samples/DriverOnly)** | 已有自己的调度/存储/重连框架 | 只装 `ZL.IotDriver`，直接 `new` 驱动读写 S7/Modbus/Omron/三菱；含数组/字节块/5000 工位白皮书示例 |
 | **[OpcUaClient](./samples/OpcUaClient)** | PLC 本身就是 OPC UA Server | 按 NodeId 采集/写入；与 S7/Modbus 同一个 `IotDevice` 门面 |
 | **[OpcUaServer](./samples/OpcUaServer)** | 需要给 SCADA/MES 统一出口 | 普通协议采集 → OPC UA / REST / SignalR 三出口，含初值播种与写审计 |
@@ -53,6 +53,7 @@ dotnet run -f net8.0 -- --headless   # Linux / CI / 无界面环境
 | 改配置不改代码 | GettingStarted `04`；工作台"打开配置…" |
 | 多设备统一启停/健康/故障隔离 | GettingStarted `05`（内存舰队 + JSON 文件舰队） |
 | 质量码、诊断快照、运行时增删 | GettingStarted `06` |
+| 进场前自检/验收报告 | GettingStarted `10`（`IotProbe`：离线校验 + 活体探测，默认只读） |
 | 变化上报，替代全量轮询 | GettingStarted `07`（`Watch` + 全局 `PlcNotificationHub`） |
 | 字符串/编码 | GettingStarted `08`（Raw/编码）；S7 STRING 看 [StringIO](./samples/StringIO) |
 | 类型化数组/连续区域 | GettingStarted `09`（真实 `short[]` 与分片区域往返） |
@@ -66,7 +67,7 @@ dotnet run -f net8.0 -- --headless   # Linux / CI / 无界面环境
 
 | 旧工程 | 现在看这里 |
 |---|---|
-| QuickStart | `01 Hello` / `04 配置文件` / `10 真实设备` |
+| QuickStart | `01 Hello` / `04 配置文件` / `11 真实设备` |
 | BadPointIsolation | `03 坏点隔离`（确定性注入，比旧示例更可靠） |
 | Events | `07 变化上报`（Watch 去重 + 全局 hub） |
 | ArrayIO | `09 数组读写`（类型化数组 + 区域分片） |

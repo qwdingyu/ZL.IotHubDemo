@@ -52,7 +52,7 @@ jobs:
           set -e
           out=$(dotnet run --project samples/GettingStarted/GettingStarted.csproj -f net8.0 -c Release --no-build)
           echo "$out"
-          echo "$out" | grep -q "全部 10 个场景执行完毕，无异常" || { echo "::error::GettingStarted scenarios failed"; exit 1; }
+          echo "$out" | grep -q "全部 11 个场景执行完毕，无异常" || { echo "::error::GettingStarted scenarios failed"; exit 1; }
           echo "$out" | grep -q "写入 12345 → 读回 12345" || { echo "::error::Hello scenario did not verify write/read"; exit 1; }
           echo "$out" | grep -q "请求数减少" || { echo "::error::Batch merge scenario produced no plan"; exit 1; }
           echo "$out" | grep -q "已被隔离" || { echo "::error::Bad point was not quarantined"; exit 1; }
@@ -60,6 +60,7 @@ jobs:
           echo "$out" | grep -q "全局 PlcNotificationHub 也收到" || { echo "::error::Global hub scenario failed"; exit 1; }
           echo "$out" | grep -q "写入与读回逐字符相同" || { echo "::error::String encoding scenario failed"; exit 1; }
           echo "$out" | grep -q "8 个元素全部一致" || { echo "::error::Array scenario failed"; exit 1; }
+          echo "$out" | grep -q "进场前自检通过" || { echo "::error::Probe scenario failed"; exit 1; }
           echo "$out" | grep -q "文件舰队" || { echo "::error::File fleet scenario missing"; exit 1; }
           echo "$out" | grep -q "只做引导，不连接设备" || { echo "::error::RealDevice scenario should print guidance when unconfigured"; exit 1; }
           echo "✅ GettingStarted: 10 scenarios, zero external process (exit code enforced)"

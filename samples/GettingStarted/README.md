@@ -104,9 +104,12 @@ dotnet run -f net8.0 -- --help          # 列出全部场景
 
 09 数组读写：一段连续值一次拿回
 ✅ 8 个元素全部一致
+
+10 进场前自检：离线校验 + 活体探测
+✅ 进场前自检通过：离线校验 + 活体探测 2/2（全程未写设备）
 ```
 
-### 十个场景各回答什么问题（01–09 零依赖，10 需真机）
+### 十一个场景各回答什么问题（01–10 零依赖，11 需真机）
 
 | # | 场景 | 回答 |
 |---|---|---|
@@ -119,7 +122,8 @@ dotnet run -f net8.0 -- --help          # 列出全部场景
 | 07 | 变化上报 | 怎么避免上位机全量轮询 |
 | 08 | 字符串与编码 | 为什么读出来是乱码 |
 | 09 | 数组读写 | 一段连续值怎么一次拿回 |
-| 10 | 接真实设备 | 从虚拟切到真机要改什么（环境变量配置，不改代码） |
+| 10 | 进场前自检 | 进场前怎么离线校验 + 活体探测（默认只读） |
+| 11 | 接真实设备 | 从虚拟切到真机要改什么（环境变量配置，不改代码） |
 
 ---
 
@@ -213,12 +217,13 @@ var read = device.Read<short>("COUNT");          // DeviceResult<short>，失败
 
 | 想做什么 | 看哪里 |
 |---|---|
-| 换成真实 Siemens / Modbus / 三菱… | `Scenarios/HelloScenario.cs` 顶部注释，改两行配置 |
+| 换成真实 Siemens / Modbus / 三菱… | `Scenarios/RealDeviceScenario.cs` + 下节「从虚拟切到真机」 |
 | 多点位采集、批量合并调优 | `Scenarios/BatchReadScenario.cs` |
 | 坏点隔离 / 质量码 | `Scenarios/BadPointScenario.cs` |
 | 变化上报（替代全量轮询） | `Scenarios/EventsScenario.cs` |
 | 字符串乱码排查 | `Scenarios/StringScenario.cs` |
 | 数组/连续段读写 | `Scenarios/ArrayScenario.cs` |
+| **进场前自检 / 验收报告** | `Scenarios/ProbeScenario.cs`（离线校验 + 活体探测，默认只读） |
 | **接自己的真实 PLC** | 见下节「从虚拟切到真机」 |
 | 诊断快照、运行时增删设备 | `Scenarios/DiagnosticsScenario.cs` |
 | 多台设备统一启停、健康表 | `Scenarios/FleetScenario.cs`（含 JSON 文件舰队 / 相对 TagFilePath / LogCallback） |
@@ -233,7 +238,7 @@ var read = device.Read<short>("COUNT");          // DeviceResult<short>，失败
 
 ## 从虚拟切到真机
 
-前面九个场景都用进程内虚拟 PLC。要连真机，**不用改代码**——场景 10 从环境变量读配置：
+前面十个场景都用进程内虚拟 PLC。要连真机，**不用改代码**——场景 11 从环境变量读配置：
 
 ```bash
 # Windows PowerShell
@@ -243,8 +248,10 @@ $env:ZL_DEMO_PORT="102"                # S7=102, Modbus TCP=502, 三菱 MC=5000
 $env:ZL_DEMO_ADDRESS="DB1.DBW2"        # S7 例；Modbus 用 0（原生偏移）；三菱用 D100
 $env:ZL_DEMO_TYPE="short"              # short / int / float / bool / string
 $env:ZL_DEMO_WRITE="1"                 # 可选：做写读回自检
+# 字符串额外：ZL_DEMO_LENGTH（字节，默认 32）/ ZL_DEMO_ENCODING（默认 UTF-8）
+#              ZL_DEMO_STRING_KIND（默认 Raw；S7 用 S7String）
 
-dotnet run -f net8.0-windows -- --headless 10
+dotnet run -f net8.0-windows -- --headless 11
 ```
 
 连不上时 **不要猜**——看 `LastError`，它会给出端点、协议和该查的三件事。

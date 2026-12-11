@@ -68,6 +68,15 @@ curl -X POST 'http://localhost:5080/api/devices/PLC001/batch-write?verify=true' 
   -d '{"writes":[{"tagId":"Setpoint","value":66.5}]}'
 ```
 
+写审计会写入服务日志（Information 级别，本次实测）：
+
+```text
+写操作审计: source=rest:::1 user=anonymous deviceId=PLC001 tagId=Setpoint value=66.5 success=True error=-
+```
+
+> 安全默认：OPC UA 匿名写被拒绝；需要写时显式开 `AllowAnonymousWrite=true` 或注入授权器。
+> REST 写在本示例中允许匿名，但同样走统一写入门禁与审计。
+
 **OPC UA 读取**（用本仓的 OPC UA Client 示例）：
 
 ```bash

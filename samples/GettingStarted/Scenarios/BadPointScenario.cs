@@ -111,5 +111,9 @@ public sealed class BadPointScenario : IScenario
         {
             log("❌ 好点也读失败了 —— 这不是预期结果，请把上面的输出一起反馈。");
         }
+
+        log(string.Empty);
+        log("恢复边界：清除故障后，引擎默认每 2 分钟重试隔离点，连续成功后自动放回并重建计划。");
+        log("  本场景只演示“隔离 + 好点照常”，不等待 2 分钟，避免入门演示过长。");
     }
 }
