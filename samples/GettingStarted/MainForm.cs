@@ -36,7 +36,18 @@ internal sealed partial class MainForm : Form
         // 设计器约定：构造函数第一件事就是 InitializeComponent()（布局全在 Designer.cs）
         InitializeComponent();
 
-        // 场景按钮是"内容"（由 ScenarioCatalog 决定）；容器/布局在 Designer 中声明。
+        // 关窗时先取消正在跑的场景；Disposed 再兜底（幂等）。
+        FormClosing += (_, __) => CancelRunningScenario();
+        Disposed += (_, __) => { CancelRunningScenario(); DisposeSandbox(); };
+    }
+
+    /// <summary>
+    /// 场景按钮是"内容"（由 ScenarioCatalog 决定），在 OnLoad 里创建：
+    /// 容器/布局在 Designer 中声明；设计器打开时不会出现一批不可序列化的运行时按钮。
+    /// </summary>
+    private void BuildScenarioButtons()
+    {
+        if (_buttonPanel.Controls.Count > 0) return;   // OnLoad 只跑一次，这里防御式幂等
         foreach (var scenario in ScenarioCatalog.All)
         {
             var btn = new Button
@@ -53,10 +64,6 @@ internal sealed partial class MainForm : Form
             btn.Click += async (_, __) => await RunScenarioAsync(scenario).ConfigureAwait(true);
             _buttonPanel.Controls.Add(btn);
         }
-
-        // 关窗时先取消正在跑的场景；Disposed 再兜底（幂等）。
-        FormClosing += (_, __) => CancelRunningScenario();
-        Disposed += (_, __) => { CancelRunningScenario(); DisposeSandbox(); };
     }
 
     private void OnClearClick(object sender, EventArgs e) => _output.Clear();
@@ -67,6 +74,8 @@ internal sealed partial class MainForm : Form
     protected override async void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
+
+        BuildScenarioButtons();
 
         // ⚠️ **必须在后台线程打开设备**（3.0.0 的一个已知产品缺陷）：
         //   ZL.License 首次取机器指纹走 WMI 的 sync-over-async，在 WinForm UI 线程上会死锁
