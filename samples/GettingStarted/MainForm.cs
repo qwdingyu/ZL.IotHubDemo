@@ -52,7 +52,9 @@ internal sealed class MainForm : Form
         var topBar = new Panel { Dock = DockStyle.Top, Height = 34, Padding = new Padding(6, 5, 6, 0) };
         var title = new Label
         {
-            Text = "选左边一个场景 → 看右边输出。全部场景都不需要额外的仿真器或真实 PLC。",
+            // ⚠️ 文案必须与实际一致：01-09 走进程内虚拟 PLC（零依赖），
+            //   只有 10 需要真机 —— 所以不能笼统写"全部都不需要 PLC"（会误导）。
+            Text = "选左边一个场景 → 看右边输出。01–09 用进程内虚拟 PLC，开箱即跑；10 需要真实设备。",
             AutoSize = true,
             ForeColor = Color.DimGray,
             Location = new Point(8, 9),
