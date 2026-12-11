@@ -300,33 +300,51 @@ new TagItem {
 
 ---
 
-## 判断「设备是否在线」必须用**质量码**，不要用 `IsConnected`
+## 判断「点位值是否可信」必须用**质量码**
 
-> ✅ **版本边界（2026-11-08）**：本节描述的"断网后 `IsConnected` 恒 `true`"缺陷
+> ✅ **版本边界**：本文早期（2026-11-07）记录的"断网后 `IsConnected` 恒 `true`"缺陷
 > **已在 2.2.20 修复**（断网 ⇒ 隔离清空计划 ⇒ 明确标记断开；重连后自动恢复）。
 > **示例当前版本：3.0.0** ⇒ 用本仓构建的直接受益 ✓；仍 pin 2.2.19 的项目请升级。
 > 以下实测记录保留，作为「为什么 2.2.19 上必须用质量码」的依据 ✓。
 
 实测（2026-11-07，杀仿真器进程模拟断网，观察 60 秒）：
 
-| 指标 | 断网后 | 可信？ |
+| 指标 | 断网后（2.2.19） | 可信？ |
 | --- | --- | --- |
 | `device.IsConnected` | **始终 `true`** | 不可信 |
 | `device.ConnectionState.IsConnected` | **始终 `true`** | 不可信 |
 | `device.ConnectionState.IsOperational` | **始终 `true`** | 不可信 |
 | `device.ConnectionState.SuccessRate` | 卡住不动 | 不可信 |
-| **`localCache[key].Quality`** | **`Bad`** | **唯一可信** |
+| **点位缓存的质量码** | **`Bad`** | **唯一可信** |
 
-**正确做法**：
+**3.0.0 的正确做法**（`localCache` 已是内部字段，不再对调用方开放）：
 
 ```csharp
-var key = driver.GenerateCacheKey(driver.Tags["COUNT"]);
-var online = driver.localCache.TryGetValue(key, out var tv)
-             && tv.Quality == TagQuality.Good;
+using var dev = IotDevice.Open(config);
+
+// ① 在 A 层门面上直接取"值 + 质量 + 时间戳"（读的是后台采集缓存，不产生 PLC IO）
+if (dev.TryGetCached<short>("COUNT", out var value, out var quality, out var stamp)
+    && quality == TagQuality.Good)
+{
+    Console.WriteLine($"COUNT={value} @ {stamp:HH:mm:ss}（可信）");
+}
+
+// ② 只拿到 TagValue 时（诊断/看板场景）
+var tv = dev.Diagnostics.GetCachedTagValue("COUNT");
+var online = tv != null && tv.Quality == TagQuality.Good;
+
+// ③ 需要"实时穿透"而不是缓存时，用可判别读
+var r = dev.Read<short>("COUNT");
+if (!r.IsSuccess) { /* 通信失败，按 Kind 处理 */ }
+else if (r.Content == 0) { /* 设备真的报了 0 */ }
 ```
 
-> 为什么：`BatchReadLoop` 的读取失败路径**不会**更新 `ConnectionState`；
-> 只有 `ReconnectionLoop` 重连失败才 `MarkDisconnected()`。
+> 为什么不能用 `IsConnected` 替代：见上表——2.2.19 上它恒 `true`；
+> 即便在 3.0（已修），`IsConnected` 回答的是"链路通不通"，
+> 而"这个点位的值可不可信"只有质量码能回答（例如点位被隔离、读回校验失败）。
+>
+> ⚠️ **不要用 `ReadOrDefault<T>` 做在线判断**：它失败时返回 `default(T)`，
+> 对 `bool` 就是 `false`，与"设备真的停机"无法区分。
 > 心跳连续失败 5 次也只进 `Suspect` 态，而 `IsConnected` **包含 Suspect** ⇒ 仍是 `true`。
 
 ### 📌 版本边界（重要）
