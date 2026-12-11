@@ -1,0 +1,72 @@
+using System.Collections.Generic;
+using ZL.IotAbstraction.Tag;
+using ZL.IotEngine.Orchestration;
+
+namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
+
+/// <summary>
+/// 场景一：连接 → 写 → 读回。
+///
+/// <para>
+/// 这是最短的一条完整链路，回答"这东西怎么用"。整个核心逻辑只有 5 行；
+/// 用 `Protocol = "virtual"` 接进程内虚拟 PLC ⇒ **不需要仿真器、不需要真机**。
+/// </para>
+/// <para>
+/// ⚠️ 想把同一段代码指向真实设备：只改两处——
+/// ① <c>Protocol</c> 换成 `siemens-s7` / `modbus-tcp` 等；
+/// ② 补 <c>IP</c> / <c>Port</c> 与真实点表地址。
+/// </para>
+/// </summary>
+public sealed class HelloScenario : IScenario
+{
+    public string Title => "01 Hello：连接 / 写 / 读回";
+
+    public string Description => "最短的完整链路：连上设备、写一个值、再读回来比对。零外部依赖。";
+
+    public bool RequiresRealDevice => false;
+
+    public async Task RunAsync(Action<string> log, CancellationToken ct)
+    {
+        // ── 1. 配置（生产环境通常从 XML/JSON 文件加载，见 02 场景）───────────
+        var config = new DeviceConfig();
+        config.SetParam("DeviceId", "DEMO-01");
+        config.SetParam("Protocol", "virtual");     // 进程内虚拟 PLC
+        config.SetParam("ReadInterval", 100);
+        config.SetParam("Tags", new List<TagItem>
+        {
+            new()
+            {
+                Id = "COUNT",
+                Address = "D0",
+                DataTypeCode = "short",
+                AccessMode = AccessMode.ReadWrite,   // 要写就必须显式声明（默认只读，fail-safe）
+                Enable = true,
+                ScanRate = 100,
+            },
+        });
+
+        // ── 2. 打开设备（配置错误抛异常；连接失败不抛，用结果判断）───────────
+        using var device = IotDevice.Open(config);
+        log($"已打开设备，点表 {device.Tags.Count} 个点位");
+
+        // ── 3. 写 → 读回（这就是交付前最便宜的一次自检）──────────────────────
+        var write = device.Write("COUNT", (short)12345);
+        if (!write.IsSuccess)
+        {
+            log($"❌ 写入失败：{write.Kind} / {write.Message}");
+            return;
+        }
+
+        var read = device.Read<short>("COUNT");
+        if (!read.IsSuccess)
+        {
+            log($"❌ 读回失败：{read.Kind} / {read.Message}");
+            return;
+        }
+
+        log($"写入 12345 → 读回 {read.Content}");
+        log(read.Content == 12345
+            ? "✅ 一致：地址 / 类型 / 端序都对"
+            : $"❌ 不一致：期望 12345，实际 {read.Content} ⇒ 检查地址 / 数据类型 / 端序");
+    }
+}

@@ -16,6 +16,7 @@
 // ═══════════════════════════════════════════════════════════════════════
 
 using System.Xml.Linq;
+using ZL.IotAbstraction.Abstractions;
 using ZL.IotEngine.Orchestration;
 using ZL.IotAbstraction.Tag;
 
@@ -71,21 +72,35 @@ if (!driver.Connect())
 Console.WriteLine($"已连接（{driver.GetType().Name}）  点表 {tags.Count} 个点位");
 
 // ── 3. 读 ────────────────────────────────────────────────────────────────
-Console.WriteLine($"RUN={driver.Read<bool>("RUN")}  COUNT={driver.Read<short>("COUNT")}  TEMP={driver.Read<float>("TEMP")}");
+//  3.0：`Read<T>` 已删除，读改成**可判别结果** —— 失败能拿到原因，不会静默返回 default。
+//      （旧 `Read<T>` 在标签不存在/通信失败时返回 0，现场极难分辨"真是 0"还是"读失败"）
+var run = driver.ReadResult<bool>("RUN");
+var count = driver.ReadResult<short>("COUNT");
+var temp = driver.ReadResult<float>("TEMP");
+Console.WriteLine($"RUN={Show(run)}  COUNT={Show(count)}  TEMP={Show(temp)}");
 
 // ── 4. 写 → 读回 → 比对（自检）──────────────────────────────────────────
 const short expected = 12345;
 var w = driver.Write("COUNT", expected);
 if (!w.IsSuccess) { Console.WriteLine("写入失败：" + w.Message); return 1; }
 
-var actual = driver.Read<short>("COUNT");
-if (actual != expected)
+var actual = driver.ReadResult<short>("COUNT");
+if (!actual.IsSuccess)
 {
-    Console.WriteLine($"❌ 不一致：写 {expected}，读 {actual}。检查地址 / 数据类型 / 端序。");
+    Console.WriteLine($"❌ 读回失败：{actual.Kind} / {actual.Message}");
     return 1;
 }
-Console.WriteLine($"✅ 写入=读回（{actual}），地址与类型正确。");
+if (actual.Content != expected)
+{
+    Console.WriteLine($"❌ 不一致：写 {expected}，读 {actual.Content}。检查地址 / 数据类型 / 端序。");
+    return 1;
+}
+Console.WriteLine($"✅ 写入=读回（{actual.Content}），地址与类型正确。");
 return 0;
+
+// 失败时把"为什么"打出来，而不是显示一个看起来正常的 0。
+static string Show<T>(DeviceResult<T> r)
+    => r.IsSuccess ? r.Content?.ToString() ?? "<null>" : $"<失败:{r.Kind}>";
 
 // 未传 --config 时：优先用输出目录里的默认配置，找不到再按当前目录回退。
 static string ResolveConfigPath(string[] args, string defaultFileName)

@@ -92,9 +92,11 @@ dotnet run --project samples/OpcUaClient -f net8.0 -- \
 
 1. **NodeId 是字符串**：`ns=2;s=opcua.temp`。
    `ns=2;i=10000` / `ns=2;i=2` 会返回 `BadNodeIdUnknown`（仿真器当前实现）。
-2. **2.4.1 的 `NativeDriversPlugin` 仍未注册 `opcua` 协议键**，
-   所以本示例直接使用 `OpcUaClientDriver`（而不是 `DriverFactory.Create`）。
-   后续若注册，可改为 `DriverFactory` + 点表。
+2. **3.0.0 起 `NativeDriversPlugin` 已注册 `opcua` 协议键**（`NativeDriversPlugin.cs`，
+   别名 `opcua-client` / `ua`），所以也可以用 `DriverFactory.Create` + 点表；
+   本示例仍直接使用 `OpcUaClientDriver`，是为了把「一个 NodeId 一次读」这件事写得更直观。
+   - 地址 = 标准 NodeId 字符串（`ns=2;s=Demo.Tag` / `ns=3;i=1001`），原样透传、**不参与块合并**；
+   - `netstandard2.0` 目标下不注册（OPCFoundation 无该 TFM）。
 3. **安全策略**：当前客户端/仿真器示例都走 `None`（明文），只适合内网/POC。
    `OpcUaClientDriver` 的非 `None` 策略尚未接线，配置了会明确失败而不是静默降级。
 4. **写能力**：

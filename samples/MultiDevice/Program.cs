@@ -3,8 +3,9 @@
 //
 //  一台 PLC 谁都会连；**几十上百台怎么管**才是真问题：
 //  统一启动、逐台健康可见、一台坏了不拖垮其余的、统一停止。
-//  本示例用编排器（MultiDeviceOrchestrator）管理 4 台设备——
+//  本示例用**舰队**（IotFleet）管理 4 台设备——
 //  其中**故意有 1 台配错端口**，用来演示"健康可见"。
+//  （3.0：旧的 `MultiDeviceOrchestrator` / `DeviceManager` 已删除，统一收口到 `IotFleet`。）
 //
 //  准备（另开一个窗口；fleet.json 会起 3 台仿真 PLC）：
 //      plcsim --batch fleet.json --headless --auto-start
@@ -31,16 +32,16 @@ if (!File.Exists(configPath))
     return 1;
 }
 
-using var orchestrator = new MultiDeviceOrchestrator(configPath);
-MultiDeviceOrchestrator.LogCallback = msg => Console.WriteLine($"      [编排] {msg}");
+using var fleet = IotFleet.Open(configPath);
+IotFleet.LogCallback = msg => Console.WriteLine($"      [编排] {msg}");
 
-var fleetSize = orchestrator.DeviceCount;
+var fleetSize = fleet.Count;
 Console.WriteLine($"【1】舰队规模：{fleetSize} 台（来自 {Path.GetFileName(configPath)}；其中 PLC-OFFLINE 故意配错，用于演示健康可见）");
 Console.WriteLine();
 
-// ── 2. 编排器统一启动 ──────────────────────────────────────────────────
+// ── 2. 舰队统一启动 ────────────────────────────────────────────────────
 Console.WriteLine("【2】统一启动（StartAsync）");
-var started = await orchestrator.StartAsync(CancellationToken.None);
+var started = await fleet.StartAsync(CancellationToken.None);
 foreach (var r in started)
 {
     Console.WriteLine($"      {(r.IsSuccess ? "✅" : "🔴")} {r.DeviceId,-12} {r.Message}");
@@ -48,9 +49,9 @@ foreach (var r in started)
 
 // ── 3. 舰队健康状态（一眼看出哪台有问题）────────────────────────────────
 Console.WriteLine();
-Console.WriteLine("【3】舰队健康状态（GetHealthStatus）");
+Console.WriteLine("【3】舰队健康状态（Health）");
 Console.WriteLine($"      {"设备",-14}{"健康",-8}状态");
-foreach (var h in orchestrator.GetHealthStatus())
+foreach (var h in fleet.Health)
 {
     Console.WriteLine($"      {h.DeviceId,-14}{(h.IsHealthy ? "✅" : "🔴"),-8}{h.StatusText}");
 }
@@ -60,16 +61,16 @@ foreach (var h in orchestrator.GetHealthStatus())
 await Task.Delay(1500);
 Console.WriteLine();
 Console.WriteLine("【4】逐台读同一个点位（DB1.DBD4）");
-foreach (var id in orchestrator.GetDeviceIds())
+foreach (var id in fleet.GetDeviceIds())
 {
     try
     {
-        // 按「设备 + 点位」寻址读取（编排器管的设备走这个入口）。
-        // 2.3.0 起同步版返回 DeviceResult<T>（不是裸 T）——必须看 IsSuccess。
-        var result = DeviceManager.ReadByDeviceId<float>(id, "TEMP");
+        // 按「设备 + 点位」寻址读取：3.0 起统一走舰队实例（旧 DeviceManager 已删除）。
+        // 返回 DeviceResult<T> —— 必须看 IsSuccess，失败原因在 Message/Kind 里。
+        var result = await fleet.ReadAsync<float>(id, "TEMP");
         Console.WriteLine(result.IsSuccess
             ? $"      {id,-14} TEMP = {result.Content}"
-            : $"      {id,-14} 读取失败：{result.Message}");
+            : $"      {id,-14} 读取失败：{result.Kind} / {result.Message}");
     }
     catch (Exception ex)
     {
@@ -79,10 +80,10 @@ foreach (var id in orchestrator.GetDeviceIds())
 
 // ── 5. 统一停止 ────────────────────────────────────────────────────────
 Console.WriteLine();
-var healthyAtStart = orchestrator.GetHealthStatus().Count(h => h.IsHealthy);
+var healthyAtStart = fleet.Health.Count(h => h.IsHealthy);
 
 Console.WriteLine("【5】统一停止（StopAsync）");
-var stopped = await orchestrator.StopAsync(CancellationToken.None);
+var stopped = await fleet.StopAsync(CancellationToken.None);
 foreach (var r in stopped)
 {
     Console.WriteLine($"      {(r.IsSuccess ? "✅" : "🔴")} {r.DeviceId,-12} {r.Message}");

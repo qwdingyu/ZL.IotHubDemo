@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    GettingStarted —— ZL.IotEngine 引导入口（2026-12-11）
+
+    【为什么用「一个工程 + 多个场景类」而不是多个示例工程】
+    原先 samples/ 下有 12 个独立工程，每个都要各自还原/编译一遍同一批依赖，
+    bin/obj 合计约 400MB；客户打开解决方案看到 12 个入口也不知道从哪进。
+    本工程把它们收成一个：左侧按钮 = 一个场景，右侧是实时输出。
+    加一个新场景 = 在 Scenarios/ 下加一个类 + 在 ScenarioCatalog 注册一行，
+    不再新建项目。
+
+    【为什么同时是 WinForm 与可 headless 运行】
+    · WinForm：net48 是主力客户群（现场工控机），点开就能上手；
+    · headless 模式（命令行参数）：CI 与自动化需要无人值守跑同一批场景，输出走控制台。
+    两者调用同一份 IScenario 实现，不存在「演示能跑、CI 跑的是另一套代码」。
+
+    【TFM 说明】
+    net48（WinForm）+ net8.0-windows（WinForm）。不用不带 windows 后缀的 net8.0 目标
+    是因为 UseWindowsForms 要求 Windows 专属 TFM。库本身仍支持 netstandard2.0，
+    那是给类库消费者用的，不是给 Windows 桌面宿主用的。
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFrameworks>net48;net8.0;net8.0-windows</TargetFrameworks>
+    <!--
+      WinForm 只在 Windows 专属 TFM 上启用：
+        net48           → WinForm（net48 只能在 Windows 上跑，但它本身就是 GUI 客户群）
+        net8.0-windows  → WinForm（Windows 桌面宿主的现代目标）
+        net8.0          → **纯控制台**，供 Linux CI 跑 headless（CI 是 ubuntu-latest）
+      MainForm.cs 用 #if WINDOWS_FORMS 包起来，避免 Linux 目标引用 WinForm 类型。
+    -->
+    <UseWindowsForms Condition="'$(TargetFramework)' == 'net48' or '$(TargetFramework)' == 'net8.0-windows'">true</UseWindowsForms>
+    <DefineConstants Condition="'$(TargetFramework)' == 'net48' or '$(TargetFramework)' == 'net8.0-windows'">$(DefineConstants);WINDOWS_FORMS</DefineConstants>
+    <OutputType Condition="'$(TargetFramework)' == 'net8.0'">Exe</OutputType>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- WinForm 的设计器/旧编译器兼容：net48 默认 C# 7.3，统一到 latest
+         以便两个 TFM 共用同一份源码（含 using 声明、模式匹配等）。 -->
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>ZL.IotHub.Sample.GettingStarted</AssemblyName>
+    <RootNamespace>ZL.IotHub.Sample.GettingStarted</RootNamespace>
+    <!-- 引导页不是库，不产出 NuGet 包 -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3"
+                      PrivateAssets="all" Condition="'$(TargetFramework)' == 'net48'" />
+    <!-- 引擎 + 驱动：业务壳/编排/诊断/可判别读都在 ZL.IotEngine，协议在 ZL.IotDriver -->
+    <PackageReference Include="ZL.IotEngine" Version="$(IotEngineVersion)" />
+    <PackageReference Include="ZL.IotDriver" Version="$(IotEngineVersion)" />
+    <!--
+      ZL.IotHub.Testing 提供进程内 VirtualPlc 与 virtual 协议插件。
+      它是 DevelopmentDependency：只用于示例/单测，不会被下游当生产依赖传递。
+      有了它，入门场景不需要起仿真器、不需要真 PLC 就能跑通
+      （这正是 815 方案里「零外部进程」那条目标的落点）。
+    -->
+    <PackageReference Include="ZL.IotHub.Testing" Version="$(IotEngineVersion)" />
+  </ItemGroup>
+
+</Project>

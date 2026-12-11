@@ -5,7 +5,7 @@
 
 本仓库是官方示例，每个示例都能独立编译运行，可以直接拷进你的项目。
 
-> ✅ **只依赖 NuGet 2.4.1**：全部示例使用 `PackageReference`（`ZL.IotEngine` / `ZL.IotDriver` / `ZL.IotHub.Server`），
+> ✅ **只依赖 NuGet 3.0.0**：全部示例使用 `PackageReference`（`ZL.IotEngine` / `ZL.IotDriver` / `ZL.IotHub.Server`），
 > **没有任何 `ProjectReference`** ⇒ 在 GitHub clone 后 `dotnet restore` 即可，不需要主仓源码。
 > 版本单一真源：根目录 [`Directory.Build.props`](./Directory.Build.props) 的 `IotEngineVersion` / `IotServerVersion`。
 
@@ -17,18 +17,32 @@
 
 ## 推荐阅读顺序（不要从目录名猜）
 
+> ### 👉 第一次来？先跑 **[GettingStarted](./samples/GettingStarted)**
+>
+> ```bash
+> cd samples/GettingStarted
+> dotnet run -f net8.0-windows
+> ```
+>
+> 一个窗口，左边点场景、右边看结果。**不需要 PLC、不需要装仿真器** —— 它用进程内的虚拟 PLC。
+> 三个场景覆盖了「它怎么用 / 它为什么快 / 它坏了怎么办」。
+>
+> 跑通之后再按下面的顺序深入。
+
 建议**按这个顺序看**，每一步都建立在前一步的基础上：
 
 | 顺序 | 示例 | 你会得到什么 |
 |---|---|---|
-| 1 | **[QuickStart](./samples/QuickStart)** | **5 分钟跑通最小闭环**：连上 → 读到值 → 写进去 → 读回一致 |
-| 2 | **[BatchRead](./samples/BatchRead)** | **直接看到核心价值**：300 个点位 → 6 个读取块，请求数减少 98% |
+| 0 | **[GettingStarted](./samples/GettingStarted)** ⭐ | **零依赖引导页**：一个窗口跑完 hello / 批量合并 / 坏点隔离，不用 PLC 也不用仿真器 |
+| 1 | **[QuickStart](./samples/QuickStart)** | **接真实设备的最小闭环**：连上 → 读到值 → 写进去 → 读回一致 |
+| 2 | **[BatchRead](./samples/BatchRead)** | **直接看到核心价值**：300 个点位 → 3 个读取块，请求数减少 99% |
 | 3 | [Events](./samples/Events) / [Modbus](./samples/Modbus) / [ArrayIO](./samples/ArrayIO) / [StringIO](./samples/StringIO) / [BadPointIsolation](./samples/BadPointIsolation) | **按现场问题查**：变化上报、Modbus 地址、数组、字符串编码、坏点隔离 |
 | 4 | **[MultiDevice](./samples/MultiDevice)** | **多设备故障隔离**：统一启动/健康可见/一台坏了不拖垮其他 |
 | 5 | **[Advanced](./samples/Advanced)** | **交付/运维阶段**：业务壳、可判别读、诊断快照、运行时增删设备 |
 | 6 | **[OpcUaClient](./samples/OpcUaClient)** / **[OpcUaServer](./samples/OpcUaServer)** | **OPC UA 两个方向**：PLC 是 OPC UA Server 时怎么采；普通协议采集后怎么以 OPC UA 发放 |
 
-> 只想先看“它凭什么快”？直接跳到第 2 步 [BatchRead](./samples/BatchRead)——**不需要 PLC** 就能看到 300 → 6 的合并结果。
+> 只想先看“它凭什么快”？直接跑 [GettingStarted](./samples/GettingStarted) 的场景 `02`，
+> 或者跳到 [BatchRead](./samples/BatchRead)——**都不需要 PLC** 就能看到合并结果。
 >
 > 每一步的 README 末尾都有“下一步”链接，可以一路点下去。
 >
@@ -78,7 +92,7 @@ dotnet run -f net8.0 -- --config 我的设备.xml
 如果你已经有自己的调度器、线程池、数据库、日志和重连逻辑，**只想拿驱动直接读写 PLC**：
 
 ```bash
-dotnet add package ZL.IotDriver --version 2.4.1
+dotnet add package ZL.IotDriver --version 3.0.0
 ```
 
 ```csharp
@@ -96,12 +110,12 @@ var value = plc.ReadInt16("DB1.DBW2");
   **[DriverOnly](./samples/DriverOnly)** ⭐
 
 
-> [!] **版本要求：2.4.1**（2026-12-05）
+> [!] **版本要求：3.0.0**（2026-12-11）
 >
 > 本节及以下涉及 `ReadArray` / `WriteArray` / `WriteBytes` / `WriteString` 的示例，
-> **都已在 2.4.1 的契约里**（`ZL.IotDriver` 依赖的 `ZL.IotAbstraction` 2.4.1 一并升级）：
+> **都已在 3.0.0 的契约里**（`ZL.IotDriver` 依赖的 `ZL.IotAbstraction` 3.0.0 一并升级）：
 >
-> | 用到的 API | 2.3.0 及以前 | **2.4.1（当前）** |
+> | 用到的 API | 2.3.0 及以前 | **3.0.0（当前）** |
 > |---|---|---|
 > | `IPlcDevice.WriteBytes` / `WriteString`（同步）| ❌ 不存在（只能写 `Write(addr, byte[])`）| ✅ 契约成员 |
 > | `ReadArray<T>` / `WriteArray<T>` 扩展 | ❌ 在 `ZL.IotEngine.Orchestration` ⇒ 只装 Driver **拿不到** | ✅ 在 `ZL.IotAbstraction.Orchestration` |
@@ -136,7 +150,7 @@ plc.WriteString("D300", "HELLO", StringKind.Raw, 8, Encoding.ASCII); // 格式�
 ```
 
 > **`WriteBytes` / `WriteString` 已是 `IPlcDevice` 的契约成员**（契约收归后的版本起；
-> 本文按 **2.4.1** 表述，**版本号以实际发布为准**，若定为 2.3.1 请同步替换）。
+> 本文按 **3.0.0** 表述，**版本号以实际发布为准**）。
 > 2.3.0 及以前：`WriteString` 是**扩展方法**，且在 **`ZL.IotEngine/Orchestration/`** 里⇒ 只装 Driver 时**拿不到**（必须额外引 `ZL.IotEngine` 并 `using ZL.IotEngine.Orchestration;`）；它内部还按能力接口分派、未实现时走兜底，
 > 而**同步 `WriteBytes` 根本不在契约里**（只能写 `Write(addr, byte[])`）⇒ 接口变量上 `plc.WriteBytes(...)` **编译不过**。
 > 现在两者都是契约成员 ⇒ 任意实现 `IPlcDevice` 的驱动都提供，**不支持的格式会明确返回 `Fail` 并说明原因**（不会静默按 Raw 写出）。
@@ -290,7 +304,7 @@ new TagItem {
 
 > ✅ **版本边界（2026-11-08）**：本节描述的"断网后 `IsConnected` 恒 `true`"缺陷
 > **已在 2.2.20 修复**（断网 ⇒ 隔离清空计划 ⇒ 明确标记断开；重连后自动恢复）。
-> **示例当前版本：2.4.1** ⇒ 用本仓构建的直接受益 ✓；仍 pin 2.2.19 的项目请升级。
+> **示例当前版本：3.0.0** ⇒ 用本仓构建的直接受益 ✓；仍 pin 2.2.19 的项目请升级。
 > 以下实测记录保留，作为「为什么 2.2.19 上必须用质量码」的依据 ✓。
 
 实测（2026-11-07，杀仿真器进程模拟断网，观察 60 秒）：
@@ -401,7 +415,7 @@ ZL.License.LicenseException: Linux 机器指纹采集失败，无法继续授权
  ---> System.UnauthorizedAccessException: Access to the path '/sys/class/dmi/id/product_uuid' is denied.
 ```
 
-原因：`ZL.License 2.4.1`（2.3.0 同样）发现 `/sys/class/dmi/id/product_uuid` 存在就去读，但该文件在容器里通常是 root-only。
+原因：`ZL.License 3.0.0`（2.3.0 同样）发现 `/sys/class/dmi/id/product_uuid` 存在就去读，但该文件在容器里通常是 root-only。
 这不是授权绕过，只是容器环境的文件权限问题。二选一：
 
 ```bash
@@ -443,6 +457,28 @@ dotnet run -f net8.0 -- --config ./我的设备.xml
 
 ---
 
+## 3.0.0 同步记录（2026-12-11）
+
+- 全部示例引用升级到 **3.0.0**（`PackageReference`；`IotEngineVersion` / `IotServerVersion` 单一真源）。
+- `net8.0` + `net48` 全解决方案构建（`--no-incremental`）：**0 warning / 0 error**，12 个示例全绿。
+- 3.0 破坏性变更（已按新 API 改写 6 个示例）：
+  | 已删除 | 3.0 替代 | 改动示例 |
+  |---|---|---|
+  | `DeviceBase.Read<T>` / `DevicePro.Read<T>` | `ReadResult<T>`（可判别）/ `ReadOrDefault<T>`（显式允许缺省） | QuickStart、Modbus、BadPointIsolation |
+  | `readPlan` 字段 | `GetReadPlanSnapshot()`（只读 DTO 快照，同口径） | BatchRead |
+  | `MultiDeviceOrchestrator` | `IotFleet.Open(...)` + `StartAsync/StopAsync/Health/AddDeviceAsync` | MultiDevice、Advanced |
+  | `DeviceManager.*`（静态按 ID 寻址） | 舰队实例 `fleet.ReadAsync/WriteAsync/GetDeviceRoot<T>` | MultiDevice、Advanced |
+  | `TryGetValueResult<T>` | `TryGetCached<T>`（带质量码+时间戳） | Advanced |
+  | OPC UA 类型留在 `ZL.IotEngine` | 新增 `ZL.IotEngine.OpcUa`（P2-14，3.0 拆包） | OpcUaClient、OpcUaServer 无需改代码 |
+- 实测通过（真起 PLC 仿真器，非仅编译）：
+  QuickStart（写 12345 读回一致）、Modbus（线圈/寄存器双向）、BadPointIsolation（好点照常采，质量码 Good）、
+  BatchRead（300 点 → 6 块，连接后重规划 6→3，3 点写入读回一致）、
+  MultiDevice（4 台：3 成功 + 1 台故意配错端口，不拖垮其余，退出码 0）、
+  Advanced（业务壳 / 可判别读 / 缓存质量码 / 诊断 / 运行时增删 ADV-02 / TryStart 拒绝 / 优雅停止，全流程跑通）。
+- 未改代码即通过的示例：StringIO、ArrayIO、Events、DriverOnly、OpcUaClient、OpcUaServer。
+
+---
+
 ## 2.4.1 同步记录（2026-12-05）
 
 - 全部示例引用升级到 **2.4.1**（`PackageReference`；`IotEngineVersion` / `IotServerVersion` 单一真源）。
@@ -460,5 +496,5 @@ dotnet run -f net8.0 -- --config ./我的设备.xml
 | --- | --- |
 | .NET | 8.0 及以上（产品本身支持 `netstandard2.0` / `net48` / `net8.0` / `net10.0`）|
 | 端口 | macOS/Linux 上 < 1024 的端口需要 root，示例统一用 31002 这类大端口 |
-| 产品包 | [`ZL.IotEngine`](https://www.nuget.org/packages/ZL.IotEngine) / [`ZL.IotDriver`](https://www.nuget.org/packages/ZL.IotDriver) / [`ZL.IotHub.Server`](https://www.nuget.org/packages/ZL.IotHub.Server) **2.4.1** |
+| 产品包 | [`ZL.IotEngine`](https://www.nuget.org/packages/ZL.IotEngine) / [`ZL.IotDriver`](https://www.nuget.org/packages/ZL.IotDriver) / [`ZL.IotHub.Server`](https://www.nuget.org/packages/ZL.IotHub.Server) **3.0.0** |
 | 许可 | 见 [LICENSE](./LICENSE) |

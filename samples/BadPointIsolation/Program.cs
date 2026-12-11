@@ -14,6 +14,7 @@
 // ═══════════════════════════════════════════════════════════════════════
 
 using System.Xml.Linq;
+using ZL.IotAbstraction.Abstractions;
 using ZL.IotEngine.Models;
 using ZL.IotEngine.Orchestration;
 using ZL.IotAbstraction.Tag;
@@ -110,24 +111,24 @@ foreach (var id in driver.QuarantineTags.Keys)
 Console.WriteLine();
 Console.WriteLine("【4】好点照常采集（这就是隔离机制的意义）");
 // 🔴 重要陷阱（实测 + 源码确认 ✓）：
-//   `DeviceBase.Read<T>(id)` 的契约是「**失败或标签不存在时返回 `default(T)`**」✗
-//   ⇒ 直接打印 `driver.Read<short>("COUNT")` 时，读失败会显示 **0**、
-//     读 bool 失败会显示 **False** ⇒ **看起来像正常值** ✗✓（最误导人的地方 ✗）
-//   ⇒ 示例这里改用**带成功判定的读法** ✓：先看质量码，再读值 ✓
+//   3.0 之前 `DeviceBase.Read<T>(id)` 的契约是「失败或标签不存在时返回 `default(T)`」✗
+//   ⇒ 直接打印时，读失败会显示 **0** / **False** ⇒ **看起来像正常值** ✗✓（最误导人的地方 ✗）
+//   3.0 起 `Read<T>` 已删除，读必须走**可判别结果**：`ReadResult<T>` 带 Kind/Message，
+//   再配合质量码即可区分"真是 0"和"读失败"。示例这里两种信息都打印出来 ✓
 foreach (var (id, kind) in new[] { ("TEMP", "float"), ("COUNT", "short"), ("RUN", "bool") })
 {
     // 质量码是"值是否可信"的唯一依据 ✓
     //   用 GetTagValue(id) 直接取"最后值 + 质量"（无需知道缓存键；2.5 起也可用 TryGetCached）
     var quality = driver.GetTagValue(id)?.Quality ?? TagQuality.Bad;
-    var shown = kind switch
+    var read = kind switch
     {
-        "float" => driver.Read<float>(id).ToString("F0"),
-        "short" => driver.Read<short>(id).ToString(),
-        _       => driver.Read<bool>(id).ToString(),
+        "float" => Describe(driver.ReadResult<float>(id)),
+        "short" => Describe(driver.ReadResult<short>(id)),
+        _       => Describe(driver.ReadResult<bool>(id)),
     };
     var mark = quality == TagQuality.Good ? "✅" : "⚠️";
-    Console.WriteLine($"      {mark} {id,-6} = {shown,-10} 质量={quality}"
-                    + (quality == TagQuality.Good ? "" : "  ← 值不可信（读失败会显示 default，别当正常值 ✗）"));
+    Console.WriteLine($"      {mark} {id,-6} = {read,-22} 质量={quality}"
+                    + (quality == TagQuality.Good ? "" : "  ← 值不可信（读失败会带失败原因，别当正常值 ✗）"));
 }
 
 var isolated = driver.QuarantineTags.Count > 0;
@@ -169,3 +170,7 @@ static string GetArg(string[] args, string name, string fallback)
             return string.IsNullOrWhiteSpace(args[i + 1]) ? fallback : args[i + 1];
     return fallback;
 }
+
+// 读成功就显示值，失败就显示失败性质 —— 别把失败伪装成 0/False。
+static string Describe<T>(DeviceResult<T> r)
+    => r.IsSuccess ? (r.Content?.ToString() ?? "<null>") : $"<失败:{r.Kind}>";

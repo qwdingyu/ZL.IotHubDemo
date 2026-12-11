@@ -7,7 +7,10 @@
 //    3. 缓存 + 质量码 GetValueResult<T> / GetTagValue：HMI 展示的正确读法；
 //    4. 诊断 GetDiagnosticsReport + CaptureSnapshot：交付前/故障时的证据；
 //    5. 运行时增删设备 AddDeviceAsync / RemoveDeviceAsync：不重启进程加一台；
-//    6. DeviceManager 按「设备 + 点位」寻址读写：上层业务不直接持有驱动。
+//    6. 舰队按「设备 + 点位」寻址读写：上层业务不直接持有驱动。
+//
+//  （3.0：`MultiDeviceOrchestrator` / `DeviceManager` 已删除，统一收口到 `IotFleet`；
+//    `Read<T>` / `TryGetValueResult<T>` 也已删除，读改成可判别结果。）
 //
 //  准备（另开一个窗口；fleet.json 会起 2 台仿真 PLC）：
 //      plcsim --batch fleet.json --headless --auto-start
@@ -33,28 +36,31 @@ if (!File.Exists(configPath))
 Console.WriteLine();
 Console.WriteLine("══════ ZL.IotEngine 示例：高级编排能力 ══════");
 
-// ── 1. 编排器 + 业务壳 ─────────────────────────────────────────────────
-using var orchestrator = new MultiDeviceOrchestrator(configPath);
-MultiDeviceOrchestrator.LogCallback = msg => Console.WriteLine($"      [编排] {msg}");
+// ── 1. 舰队 + 业务壳 ───────────────────────────────────────────────────
+using var fleet = IotFleet.Open(configPath);
+IotFleet.LogCallback = msg => Console.WriteLine($"      [编排] {msg}");
 
-Console.WriteLine($"【1】配置里的设备顺序：{string.Join(" → ", orchestrator.GetDeviceIdsInConfigOrder())}");
-var started = await orchestrator.StartAsync(CancellationToken.None);
+Console.WriteLine($"【1】配置里的设备：{string.Join(" → ", fleet.GetDeviceIds())}");
+var started = await fleet.StartAsync(CancellationToken.None);
 foreach (var r in started)
 {
     Console.WriteLine($"      {(r.IsSuccess ? "✅" : "🔴")} {r.DeviceId,-10} {r.Message}");
 }
 
-var dev = DeviceManager.GetDeviceRootById("ADV-01") as ZL.IotHub.Sample.Advanced.AdvancedDevice;
-if (dev == null)
+// 3.0：业务壳用 `GetDeviceRoot<T>` 取（返回 DeviceResult<T>，非 owning），
+//      不再有静态 `DeviceManager.GetDeviceRootById`。
+var shell = fleet.GetDeviceRoot<ZL.IotHub.Sample.Advanced.AdvancedDevice>("ADV-01");
+if (!shell.IsSuccess)
 {
-    Console.WriteLine("❌ 没拿到 ADV-01 业务壳（检查 devices.json 的 DeviceType 与程序集是否匹配）");
+    Console.WriteLine($"❌ 没拿到 ADV-01 业务壳：{shell.Kind} / {shell.Message}");
     return 1;
 }
+var dev = shell.Content;
 
 // 等首轮采集，让缓存/回调有值；写入一个已知设定值让输出可复现。
 // 注意：写的是 SETPOINT（可写设定值），**不写 TEMP**（温度是测量值，真实设备上不应覆盖）。
 await Task.Delay(1500);
-await DeviceManager.WriteByDeviceIdAsync("ADV-01", "SETPOINT", 12.5f);
+await fleet.WriteAsync("ADV-01", "SETPOINT", 12.5f);
 await Task.Delay(300);
 
 // ── 2. 可判别读取：ReadResult<T> / TryRead<T> ───────────────────────────
@@ -74,9 +80,9 @@ Console.WriteLine(liveAsync.IsSuccess
 var ok = dev.TryRead<float>("NO_SUCH_TAG", out var missingValue, out var missingError);
 Console.WriteLine($"      TryRead<float>(NO_SUCH_TAG) = {ok}，value={missingValue}，error={missingError}");
 
-// 对比：Read<T> 失败返回 default(T)，对 bool 就是 false —— 与"真实 false"无法区分
-var silent = dev.Read<float>("NO_SUCH_TAG");
-Console.WriteLine($"      对比 Read<float>(NO_SUCH_TAG) = {silent}  ← 静默 default，不要用它做报警判断");
+// 对比：`ReadOrDefault<T>` 是**显式允许缺省值**的读法（3.0 保留了它，名字已说明会吞失败）
+var silent = dev.ReadOrDefault<float>("NO_SUCH_TAG");
+Console.WriteLine($"      对比 ReadOrDefault<float>(NO_SUCH_TAG) = {silent}  ← 静默 default，不要用它做报警判断");
 
 // ── 3. 缓存值 + 质量码（HMI/SCADA 的正确读法）──────────────────────────
 Console.WriteLine();
@@ -85,10 +91,10 @@ var cached = dev.GetValueResult<float>("SETPOINT");
 var tagValue = dev.GetTagValue("SETPOINT");
 Console.WriteLine($"      GetValueResult<float>(SETPOINT) = {(cached.IsSuccess ? cached.Content.ToString() : cached.Message)}");
 Console.WriteLine($"      GetTagValue(SETPOINT): 值={tagValue?.Value}，质量={tagValue?.Quality}，时间={tagValue?.Timestamp:HH:mm:ss}");
-var hasCached = dev.TryGetValueResult<float>("SETPOINT", out var cachedValue, out var cachedError);
+var hasCached = dev.TryGetCached<float>("SETPOINT", out var cachedValue, out var cachedQuality, out var cachedTime);
 Console.WriteLine(hasCached
-    ? $"      TryGetValueResult<float>(SETPOINT) = True，value={cachedValue}"
-    : $"      TryGetValueResult<float>(SETPOINT) = False，error={cachedError}");
+    ? $"      TryGetCached<float>(SETPOINT) = True，value={cachedValue}，质量={cachedQuality}，时间={cachedTime:HH:mm:ss}"
+    : "      TryGetCached<float>(SETPOINT) = False，缓存暂无该点位");
 Console.WriteLine($"      连接状态：{dev.ConnectionState.StateDescription}，成功率={dev.ConnectionState.SuccessRate:P0}");
 
 // DataCollected：每完成一轮采集触发一次（统计吞吐/判定采集是否真的在跑）
@@ -119,9 +125,9 @@ var overrun = dev.Overrun.TryGetSuggestion(300, 300, out var suggestedScanRate)
     : "当前无 overrun（采集耗时未超过周期）";
 Console.WriteLine($"      OverrunMonitor：{overrun}");
 
-// 标签清单（诊断/对账用）
-var tagIds = DeviceManager.GetTagsByDeviceId("ADV-01").Select(t => t.Id);
-Console.WriteLine($"      GetTagsByDeviceId：{string.Join("、", tagIds)}");
+// 标签清单（诊断/对账用）：Tags 是设备点表，只读遍历即可
+var tagIds = dev.Tags.Keys;
+Console.WriteLine($"      点表清单：{string.Join("、", tagIds)}");
 
 // ── 5. 业务壳回调（ManagedDeviceBase 自动转发）──────────────────────────
 await Task.Delay(700);   // 给 DataCollected 至少一个采集周期
@@ -130,15 +136,15 @@ Console.WriteLine("【5】业务壳回调（驱动事件 → OnManagedTriggerDat
 Console.WriteLine($"      TEMP 回调次数={dev.TempTriggerCount}，最近值={dev.LastTemp}");
 Console.WriteLine($"      DataCollected 采集轮次={Volatile.Read(ref scanCount)}（每轮采集完成触发一次）");
 
-// ── 6. DeviceManager 按「设备 + 点位」寻址读写 ──────────────────────────
+// ── 6. 舰队按「设备 + 点位」寻址读写 ────────────────────────────────────
 Console.WriteLine();
-Console.WriteLine("【6】DeviceManager 寻址写入 → 读回");
-var write = await DeviceManager.WriteByDeviceIdAsync("ADV-01", "COUNT", (short)4321);
+Console.WriteLine("【6】舰队寻址写入 → 读回");
+var write = await fleet.WriteAsync("ADV-01", "COUNT", (short)4321);
 Console.WriteLine($"      写入 COUNT=4321：{(write.IsSuccess ? "✅" : "❌ " + write.Message)}");
-var readBack = await DeviceManager.ReadByDeviceIdAsync<short>("ADV-01", "COUNT");
+var readBack = await fleet.ReadAsync<short>("ADV-01", "COUNT");
 Console.WriteLine(readBack.IsSuccess
     ? $"      读回 COUNT={readBack.Content}  {(readBack.Content == 4321 ? "✅" : "❌")}"
-    : $"      读回失败：{readBack.Message}");
+    : $"      读回失败：{readBack.Kind} / {readBack.Message}");
 
 // ── 7. 运行时新增 / 移除设备（不重启进程）───────────────────────────────
 Console.WriteLine();
@@ -156,15 +162,15 @@ else
         addConfig.Add(attr.Name.LocalName, attr.Value);
     }
 
-    var added = await orchestrator.AddDeviceAsync(addConfig);
+    var added = await fleet.AddDeviceAsync(addConfig);
     Console.WriteLine($"      AddDeviceAsync：{(added.IsSuccess ? "✅ " + added.Message : "🔴 " + added.Message)}");
     if (added.IsSuccess)
     {
         await Task.Delay(1000);
-        var adv2 = await DeviceManager.ReadByDeviceIdAsync<float>("ADV-02", "TEMP");
-        Console.WriteLine(adv2.IsSuccess ? $"      ADV-02 TEMP={adv2.Content}" : $"      ADV-02 读取失败：{adv2.Message}");
+        var adv2 = await fleet.ReadAsync<float>("ADV-02", "TEMP");
+        Console.WriteLine(adv2.IsSuccess ? $"      ADV-02 TEMP={adv2.Content}" : $"      ADV-02 读取失败：{adv2.Kind} / {adv2.Message}");
 
-        var removed = await orchestrator.RemoveDeviceAsync("ADV-02");
+        var removed = await fleet.RemoveDeviceAsync("ADV-02");
         Console.WriteLine($"      RemoveDeviceAsync：{(removed.IsSuccess ? "✅ " + removed.Message : "🔴 " + removed.Message)}");
     }
 }
@@ -195,15 +201,14 @@ else
 // ── 9. 健康状态 + 优雅停止 ──────────────────────────────────────────────
 Console.WriteLine();
 Console.WriteLine("【9】健康状态 + 优雅停止");
-Console.WriteLine($"      DeviceManager.GetAllDeviceIds：{string.Join("、", DeviceManager.GetAllDeviceIds())}");
-var status = orchestrator.GetStatus("ADV-01");
-Console.WriteLine($"      GetStatus(ADV-01)：{status?.StateDescription}，成功率={status?.SuccessRate:P0}");
-foreach (var h in orchestrator.GetHealthStatus())
+Console.WriteLine($"      舰队设备：{string.Join("、", fleet.GetDeviceIds())}");
+Console.WriteLine($"      ADV-01 连接：{dev.ConnectionState.StateDescription}，成功率={dev.ConnectionState.SuccessRate:P0}");
+foreach (var h in fleet.Health)
 {
     Console.WriteLine($"      {h.DeviceId,-10} Healthy={h.IsHealthy}  {h.StatusText}");
 }
 
-var stopped = await orchestrator.StopAsync(CancellationToken.None);
+var stopped = await fleet.StopAsync(CancellationToken.None);
 foreach (var r in stopped)
 {
     Console.WriteLine($"      {(r.IsSuccess ? "✅" : "🔴")} {r.DeviceId,-10} {r.Message}");

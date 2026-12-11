@@ -22,8 +22,24 @@ jobs:
       # 2026-11-07：示例现为 **多目标** `net8.0;net48` ✓
       #   · net48 是 WinForm 主力 ⇒ **必须编译验证** ✓（Linux 上可编译，只是不能 run ✓）
       #   · net8.0 用于**真实运行**（Linux 无 .NET Framework 运行时 ✗）
+      # [2026-12-11] GettingStarted 引入了 net8.0-windows（WinForm）目标。
+      #   net8.0-windows **无法在 ubuntu 上构建**（需要 Windows 桌面 SDK / WinForms targeting pack），
+      #   而 WinForm 只是宿主壳——场景逻辑与 net8.0 目标逐字相同（同一份源码，只是 #if WINDOWS_FORMS）。
+      #   ⇒ Linux CI 上：GettingStarted 只构 net8.0；其余 12 个示例照常（含 net48 编译验证）。
       - name: Build all samples (net8.0 + net48)
-        run: dotnet build ZL.IotEngine.Samples.sln -c Release --nologo
+        run: |
+          set -e
+          # 12 个既有示例：多目标 net8.0;net48，Linux 可全部编译（SDK 自带 net48 参考程序集）
+          for proj in samples/*/*.csproj; do
+            case "$proj" in
+              *GettingStarted*) continue ;;
+            esac
+            echo "── build $proj"
+            dotnet build "$proj" -c Release --nologo
+          done
+          # GettingStarted：Linux 只构 net8.0（winform 目标在 Windows 上验）
+          echo "── build GettingStarted (net8.0 only on Linux)"
+          dotnet build samples/GettingStarted/GettingStarted.csproj -c Release -f net8.0 --nologo
 
       - name: Install simulator (PlcSimulator.Cli)
         run: |
@@ -203,6 +219,20 @@ jobs:
           out=$(dotnet run --project samples/BadPointIsolation/BadPointIsolation.csproj -f net8.0 -c Release --no-build)
           echo "$out"
           echo "$out" | grep -q "RUN" || { echo "::error::BadPointIsolation good points failed"; exit 1; }
+
+      # [2026-12-11] GettingStarted：**零外部进程**的引导入口。
+      #   这是 815 方案「零依赖入门路径」的落点：跑 VirtualPlc，不需要 plcsim。
+      #   CI 必须在**没有**任何仿真器的前提下跑通它——那正是客户的第一体验。
+      - name: Run GettingStarted (zero external process, must pass)
+        run: |
+          set -e
+          out=$(dotnet run --project samples/GettingStarted/GettingStarted.csproj -f net8.0 -c Release --no-build)
+          echo "$out"
+          echo "$out" | grep -q "全部 3 个场景执行完毕，无异常" || { echo "::error::GettingStarted scenarios failed"; exit 1; }
+          echo "$out" | grep -q "写入 12345 → 读回 12345" || { echo "::error::Hello scenario did not verify write/read"; exit 1; }
+          echo "$out" | grep -q "请求数减少" || { echo "::error::Batch merge scenario produced no plan"; exit 1; }
+          echo "$out" | grep -q "已被隔离" || { echo "::error::Bad point was not quarantined"; exit 1; }
+          echo "✅ GettingStarted: 3 scenarios, zero external process"
 
       - name: Dump simulator logs on failure
         if: failure()

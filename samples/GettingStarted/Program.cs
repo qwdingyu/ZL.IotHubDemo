@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using ZL.IotHub.Sample.GettingStarted.Scenarios;
+
+namespace ZL.IotHub.Sample.GettingStarted;
+
+/// <summary>
+/// 场景登记表：加一个场景只需在 <see cref="All"/> 里加一行。
+/// <para>
+/// 刻意集中在一处而不是反射扫描：反射能找到类，但**顺序不可控**，
+/// 而对客户来说"01 → 02 → 03"的阅读顺序必须稳定。
+/// </para>
+/// </summary>
+internal static class ScenarioCatalog
+{
+    public static IReadOnlyList<IScenario> All { get; } = new IScenario[]
+    {
+        new HelloScenario(),
+        new BatchReadScenario(),
+        new BadPointScenario(),
+        new ConfigFileScenario(),
+        new FleetScenario(),
+        new DiagnosticsScenario(),
+    };
+}
+
+internal static class Program
+{
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        // ── headless：给 CI / 自动化用，跑全部（或指定）场景，输出走控制台 ──
+        if (args.Length > 0 && args[0].Equals("--headless", StringComparison.OrdinalIgnoreCase))
+        {
+            return RunHeadless(args.Skip(1).ToArray());
+        }
+
+        if (args.Length > 0 && (args[0] == "--help" || args[0] == "-h" || args[0] == "/?"))
+        {
+            PrintHelp();
+            return 0;
+        }
+
+#if WINDOWS_FORMS
+        // ── 默认：WinForm 引导页 ──
+        System.Windows.Forms.Application.EnableVisualStyles();
+        System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
+        System.Windows.Forms.Application.Run(new MainForm());
+        return 0;
+#else
+        // 非 Windows 目标（net8.0，供 Linux CI）：没有 GUI，默认行为改为跑一遍全部场景。
+        // ⚠️ 这不只是"方便"：CI 必须验证场景真的能跑，而不是只编译通过。
+        Console.WriteLine("当前目标框架不含 WinForm（net8.0），自动以 headless 模式运行全部场景。");
+        Console.WriteLine("在 Windows 上请用 net8.0-windows 或 net48 目标启动图形引导页。");
+        Console.WriteLine();
+        return RunHeadless(Array.Empty<string>());
+#endif
+    }
+
+    private static void PrintHelp()
+    {
+        Console.WriteLine("ZL.IotEngine 引导示例（GettingStarted）");
+        Console.WriteLine();
+        Console.WriteLine("用法：");
+        Console.WriteLine("  GettingStarted                         打开图形引导页（左侧选场景）");
+        Console.WriteLine("  GettingStarted --headless              在控制台依次跑全部场景");
+        Console.WriteLine("  GettingStarted --headless 01           只跑标题或序号匹配 \"01\" 的场景");
+        Console.WriteLine("  GettingStarted --help                  显示本帮助");
+        Console.WriteLine();
+        Console.WriteLine("可用场景：");
+        foreach (var s in ScenarioCatalog.All)
+        {
+            Console.WriteLine($"  {s.Title}");
+            Console.WriteLine($"      {s.Description}");
+        }
+    }
+
+    /// <summary>
+    /// 控制台模式：跑指定（或全部）场景，任一场景抛异常即返回非 0。
+    /// <para>
+    /// ⚠️ 这是 CI 的验收入口 ⇒ 必须**真的执行**场景逻辑，不能只打印"通过"。
+    /// </para>
+    /// </summary>
+    private static int RunHeadless(string[] args)
+    {
+        var filter = args.Length > 0 ? args[0] : null;
+        var scenarios = filter == null
+            ? ScenarioCatalog.All
+            : ScenarioCatalog.All
+                .Where(s => s.Title.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0)
+                .ToList();
+
+        if (scenarios.Count == 0)
+        {
+            Console.WriteLine($"没有匹配 \"{filter}\" 的场景。");
+            return 2;
+        }
+
+        int failed = 0;
+        foreach (var scenario in scenarios)
+        {
+            Console.WriteLine(new string('═', 70));
+            Console.WriteLine(scenario.Title);
+            Console.WriteLine(new string('═', 70));
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            try
+            {
+                scenario.RunAsync(Console.WriteLine, cts.Token).GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                Console.WriteLine($"❌ 场景抛出异常：{ex.GetType().Name}: {ex.Message}");
+                Console.WriteLine(ex.StackTrace);
+            }
+            Console.WriteLine();
+        }
+
+        Console.WriteLine(new string('─', 70));
+        Console.WriteLine(failed == 0
+            ? $"✅ 全部 {scenarios.Count} 个场景执行完毕，无异常"
+            : $"❌ {failed}/{scenarios.Count} 个场景抛出异常");
+        return failed == 0 ? 0 : 1;
+    }
+}

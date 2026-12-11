@@ -15,6 +15,7 @@
 // ═══════════════════════════════════════════════════════════════════════
 
 using System.Xml.Linq;
+using ZL.IotAbstraction.Abstractions;
 using ZL.IotEngine.Orchestration;
 using ZL.IotAbstraction.Tag;
 
@@ -80,29 +81,34 @@ Console.WriteLine($"【1】已连接（{driver.GetType().Name}）  点表 {tags.
 Console.WriteLine();
 
 // ── 2. 写 → 读回（线圈与寄存器各一组）──────────────────────────────────
+//  3.0：`Read<T>` 换成 `ReadResult<T>` —— 读失败会带 Kind/Message，而不是静默返回 0/false。
 Console.WriteLine("【2】写入 → 读回");
 var okAll = true;
 
 var wc = driver.Write("COIL_1", true);
-var rc = driver.Read<bool>("COIL_1");
-Console.WriteLine($"      线圈 COIL_1  写 True  → 读 {rc}   {(wc.IsSuccess && rc ? "✅" : "❌")}");
-okAll &= wc.IsSuccess && rc;
+var rc = driver.ReadResult<bool>("COIL_1");
+Console.WriteLine($"      线圈 COIL_1  写 True  → 读 {Show(rc)}   {(wc.IsSuccess && rc.IsSuccess && rc.Content ? "✅" : "❌")}");
+okAll &= wc.IsSuccess && rc.IsSuccess && rc.Content;
 
 var wr = driver.Write("REG_1", (short)1234);
-var rr = driver.Read<short>("REG_1");
-Console.WriteLine($"      寄存器 REG_1 写 1234  → 读 {rr}  {(wr.IsSuccess && rr == 1234 ? "✅" : "❌")}");
-okAll &= wr.IsSuccess && rr == 1234;
+var rr = driver.ReadResult<short>("REG_1");
+Console.WriteLine($"      寄存器 REG_1 写 1234  → 读 {Show(rr)}  {(wr.IsSuccess && rr.IsSuccess && rr.Content == 1234 ? "✅" : "❌")}");
+okAll &= wr.IsSuccess && rr.IsSuccess && rr.Content == 1234;
 
 // ── 3. 证明"同地址不同区域互不干扰"─────────────────────────────────────
 Console.WriteLine();
 Console.WriteLine("【3】同地址 1 的线圈与寄存器互不干扰（区域由数据类型决定）");
-Console.WriteLine($"      线圈  COIL_1 = {driver.Read<bool>("COIL_1")}");
-Console.WriteLine($"      寄存器 REG_1  = {driver.Read<short>("REG_1")}");
+Console.WriteLine($"      线圈  COIL_1 = {Show(driver.ReadResult<bool>("COIL_1"))}");
+Console.WriteLine($"      寄存器 REG_1  = {Show(driver.ReadResult<short>("REG_1"))}");
 
 Console.WriteLine();
 Console.WriteLine(okAll ? "══════ 完成：Modbus 接入正常 ══════" : "══════ 有步骤失败 ══════");
 Console.WriteLine();
 return okAll ? 0 : 1;
+
+// 读失败时打印原因（Kind），别把失败伪装成 0/false。
+static string Show<T>(DeviceResult<T> r)
+    => r.IsSuccess ? r.Content?.ToString() ?? "<null>" : $"<失败:{r.Kind}>";
 
 // 未传 --config 时：优先用输出目录里的默认配置，找不到再按当前目录回退。
 static string ResolveConfigPath(string[] args, string defaultFileName)

@@ -128,7 +128,9 @@ Console.WriteLine();
 // ── 3. 创建驱动并规划（BuildPlan 是纯内存规划，不需要连接 PLC）──────────
 using var driver = DriverFactory.Create(cfg);
 driver.BuildPlan();
-var blocks = driver.readPlan?.Count ?? 0;
+// 3.0：`readPlan` 字段已收为内部实现，块数改走**只读快照**（同一口径、不暴露内部结构）。
+var plan = driver.GetReadPlanSnapshot();
+var blocks = plan.Count;
 
 Console.WriteLine();
 Console.WriteLine("【2】采集计划（核心）");
@@ -170,7 +172,7 @@ Console.WriteLine($"      已连接（{driver.GetType().Name}）");
         //   ⇒ 连接成功后引擎会**重建计划** ⇒ 块数会变（例如 S7：220 口径 ⇒ 424 口径，5000 标签 **715 → 358**）。
         //   上面的【2】是**连接前**的数字，别拿它当最终值（此前示例只打连接前的，容易误判"自动取值没生效"）。
         {
-            var after = driver.readPlan?.Count ?? 0;
+            var after = driver.GetReadPlanSnapshot().Count;
             Console.WriteLine(after != blocks
                 ? $"      【连接后重新规划】块数 {blocks} → **{after}**（驱动在连接后才给出块大小建议）"
                 : $"      【连接后重新规划】块数仍为 {after}（该协议无需协商，或建议与默认一致）");
