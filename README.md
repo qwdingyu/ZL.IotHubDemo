@@ -25,7 +25,8 @@
 > ```
 >
 > 一个窗口，左边点场景、右边看结果。**不需要 PLC、不需要装仿真器** —— 它用进程内的虚拟 PLC。
-> 三个场景覆盖了「它怎么用 / 它为什么快 / 它坏了怎么办」。
+> 共 **10 个场景**：01–09 零外部依赖（从 hello → 批量合并 → 坏点隔离 → 诊断运维），
+> 10 演示从虚拟切到真机（只需改环境变量）。
 >
 > 跑通之后再按下面的顺序深入。
 
@@ -33,7 +34,7 @@
 
 | 顺序 | 示例 | 你会得到什么 |
 |---|---|---|
-| 0 | **[GettingStarted](./samples/GettingStarted)** ⭐ | **零依赖引导页**：一个窗口跑完 hello / 批量合并 / 坏点隔离，不用 PLC 也不用仿真器 |
+| 0 | **[GettingStarted](./samples/GettingStarted)** ⭐ | **零依赖引导页**：一个窗口跑 10 个场景（01–09 不用 PLC/仿真器），从 hello 到诊断运维 |
 | 1 | **[QuickStart](./samples/QuickStart)** | **接真实设备的最小闭环**：连上 → 读到值 → 写进去 → 读回一致 |
 | 2 | **[BatchRead](./samples/BatchRead)** | **直接看到核心价值**：300 个点位 → 3 个读取块，请求数减少 99% |
 | 3 | [Events](./samples/Events) / [Modbus](./samples/Modbus) / [ArrayIO](./samples/ArrayIO) / [StringIO](./samples/StringIO) / [BadPointIsolation](./samples/BadPointIsolation) | **按现场问题查**：变化上报、Modbus 地址、数组、字符串编码、坏点隔离 |
@@ -100,12 +101,19 @@ using var plc = new SiemensS7Driver(
     SiemensCpuType.S7_1200, "127.0.0.1", 31002, rack: 0, slot: 1);
 
 plc.ConnectServer();
+
 plc.Write("DB1.DBW2", (short)1234);
-var value = plc.ReadInt16("DB1.DBW2");
+var read = plc.ReadInt16("DB1.DBW2");            // 3.0 起返回 DeviceResult<short>，不是 short
+if (read.IsSuccess) Console.WriteLine(read.Content);
+else                Console.WriteLine($"{read.Kind}: {read.Message}");
 ```
 
+> 上面**故意不检查** `ConnectServer()` 的返回值，只为把重点放在"驱动能直接用"；
+> 生产代码请像 [DriverOnly](./samples/DriverOnly) 一样先 `var conn = plc.ConnectServer();`
+> 检查 `conn.IsSuccess`。没接 PLC 时读操作会返回 `NotConnected`（可判别失败），不是抛异常、也不是静默 0。
+
 - **不需要** `ZL.IotEngine`；
-- 没有 `DriverFactory` / `DeviceManager` / 后台持续重连 / 缓存 / 批量合并，这些由你的程序自己管；
+- 没有 `DriverFactory` / 舰队编排（`IotFleet`）/ 后台持续重连 / 缓存 / 批量合并，这些由你的程序自己管；
 - S7 / Modbus / Omron / 三菱 MC 四种协议、bool/short/int/float/string 示例：
   **[DriverOnly](./samples/DriverOnly)** ⭐
 
@@ -368,7 +376,9 @@ else if (r.Content == 0) { /* 设备真的报了 0 */ }
 ```csharp
 // 跨 TFM 确定：用 UTF-8（S7 STRING 按字节写；中文 12 字节，容量 20 足够）
 var enc = Encoding.UTF8;
-IPlcDevice dev = driver.Device;   // 字符串读写定义在 IPlcDevice 上
+// 只用驱动时：驱动本身实现 IPlcDevice ⇒ IPlcDevice dev = plc;
+// 用引擎门面时：device.Raw 就是底层 IPlcDevice。
+IPlcDevice dev = device.Raw;
 await dev.WriteStringAsync("DB1.DBB10", "中文", StringKind.S7String, 20, enc);
 
 // 若 PLC 侧固定 GB2312：宿主先注册代码页，再 GetEncoding(936)

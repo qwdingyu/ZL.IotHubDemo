@@ -38,13 +38,16 @@ dotnet run --project samples/OpcUaClient -f net8.0
 ✅ 已连接（OpcUaClientDriver）
 
       count      = 65535   （ns=2;s=opcua.count）
-      temp       = 42.5    （ns=2;s=opcua.temp）
+      temp       = 2.36E-38（ns=2;s=opcua.temp；仿真器未设初值 ⇒ 任意 float）
 
 【写入 → 读回：temp】
       temp 写 42.5 → 读回 42.5  ✅
 
 ══════ 完成：OPC UA 读/写链路验证通过 ══════
 ```
+
+> `temp` 的初值来自仿真器内存，`points.json` 没播种时是**任意 float**（本次实测 `2.36E-38`，
+> 换一台/换一次可能不同）；**写 42.5 → 读回 42.5** 才是链路一致的证明。
 
 > `points.json` 里的 `address` 是**仿真器内部 PLC 内存地址**（`DB1.0`），
 > 不是 OPC UA NodeId；NodeId 由 `tag` 字段生成：`ns=2;s=opcua.temp`。

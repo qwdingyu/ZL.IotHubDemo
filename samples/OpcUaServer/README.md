@@ -94,7 +94,7 @@ dotnet run --project samples/OpcUaClient -f net8.0 -- \
 | 优化 | 说明 |
 |---|---|
 | **零配置 OPC UA** | `OpcUa:Enabled` 默认 `true`、端口默认 4840；不配也能用 |
-| **自动建地址空间** | 启动时按 `DeviceManager` 的现有设备/点表自动建节点 |
+| **自动建地址空间** | 启动时按配置里的现有设备/点表自动建节点 |
 | **统一 NodeId 规则** | `ns=2;s=tag.<设备>.<点位>`，不用手工算 namespace index |
 | **初值播种** | 用 `PlcNotificationHub` 最新快照播种，SCADA 首连不会看到 0 |
 | **逐设备故障隔离** | 一个设备注册失败只跳过该设备，其余照常暴露 |

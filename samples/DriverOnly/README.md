@@ -31,7 +31,7 @@ dotnet run --project samples/DriverOnly -f net8.0 -- --protocol s7
 
 - 你已经有自己的调度器、线程池、数据库、日志、重连逻辑；
 - 你只想“拿一个驱动，`ConnectServer()` 之后读写地址”；
-- 你不想引入 `ZL.IotEngine` 的 `DriverFactory` / `DeviceManager` / 生命周期管理。
+- 你不想引入 `ZL.IotEngine` 的 `DriverFactory` / `IotFleet` / 生命周期管理。
 
 ```bash
 # 在你自己的项目目录里执行
@@ -352,7 +352,7 @@ dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk-s7   # 默�
 |---|---|---|
 | 直接 `new` 驱动、Connect/Read/Write | ✅ | ✅ |
 | 驱动自动选择（`DriverFactory`） | ❌ | ✅ |
-| 设备单例 / 按 ID 寻址（`DeviceManager`） | ❌ | ✅ |
+| 设备单例 / 按 ID 寻址（`IotFleet` / `IotDeviceRegistry`） | ❌ | ✅ |
 | 自动重连 / 心跳 / 后台采集 | ❌ 自己写（S7 驱动仅在检测到未连接时尝试**重连一次**） | ✅ 后台持续重连 |
 | 地址合并 / 批量读取 | ❌ | ✅ |
 | 缓存 / 质量码 / 隔离区 | ❌ | ✅ |

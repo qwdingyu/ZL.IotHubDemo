@@ -11,7 +11,7 @@
 //      dotnet run --project samples/DriverOnly -f net8.0 -- --protocol melsec
 //
 //  ⚠️ 只装 Driver 时：
-//    · 没有 DriverFactory / DeviceManager / 自动重连 / 地址合并 / 缓存；
+//    · 没有 DriverFactory / IotFleet / 自动重连 / 地址合并 / 缓存；
 //    · 连接、重连、采集循环、异常处理由你的程序自己负责；
 //    · 需要这些能力时再加 ZL.IotEngine。
 // ═══════════════════════════════════════════════════════════════════════

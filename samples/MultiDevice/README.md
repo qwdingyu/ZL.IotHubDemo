@@ -7,7 +7,7 @@
 - **一台坏了不拖垮其他**；
 - 统一优雅停止。
 
-本示例用 `MultiDeviceOrchestrator` 管 4 台设备，其中 **PLC-OFFLINE 故意配错端口**，
+本示例用 `IotFleet`（3.0 起统一收口，旧 `MultiDeviceOrchestrator` 已删除）管 4 台设备，其中 **PLC-OFFLINE 故意配错端口**，
 用来演示“健康可见”和“故障隔离”。
 
 ## 跑
