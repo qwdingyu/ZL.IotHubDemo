@@ -50,10 +50,10 @@ dotnet run -f net8.0 -- --help          # 列出全部场景
 > 纯 WinForms、无第三方依赖，Visual Studio 设计器可直接打开），不假设协议：
 > virtual / S7 / Modbus / OPC UA 都用同一套标签语义。
 
-> ⚠️ **WinForm 线程注意（3.0.0）**：`ZL.License` 首次取机器指纹走 WMI 的 sync-over-async，
-> 在 **UI 线程直接 `IotDevice.Open` 会死锁**（实测）。本示例把"打开设备/跑场景/写入"
-> 全部放到线程池（`Task.Run`）执行，日志用 `BeginInvoke` 回 UI 线程。
-> 3.0.1 已把指纹改为注册表/固件表（同步、毫秒级），届时该限制消失。
+> ⚠️ **WinForm 线程注意**：3.0.0 的 `ZL.License` 首次取指纹走 WMI，UI 线程直接
+> `IotDevice.Open` 会死锁；**3.1.0 已修复并实测**（net8 UI 线程 Open **118ms**、
+> net48 **258ms**，均正常连接/读取）。本示例仍把设备操作放到线程池（`Task.Run`）——
+> 不仅兼容旧版本，也避免真实设备秒级超时卡住界面；日志用 `BeginInvoke` 回 UI 线程。
 
 ---
 

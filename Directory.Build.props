@@ -20,11 +20,14 @@
     <!-- 2026-11-08：2.2.19→2.2.20。2.2.20 修复断网后 ConnectionState 冻结
          （IsConnected 恒 true，见 README「质量码」节与主仓 docs/600 A-91~94）；
          升级后 8 个示例全部跑在可信版本上 ✓ -->
-    <!-- 2026-12-05：2.3.0→3.0.0。3.0.0 含 OPC UA Stop 可重试、CIP/ADS 有界建链、
-         松下 W 明确拒绝、HART-IP 严格收帧、标准 Modbus 默认校验 FC、MC CpuSeries；
-         全部示例在 3.0.0 上重新构建并跑通（见 README「3.0.0 同步记录」）-->
-    <IotEngineVersion>3.0.0</IotEngineVersion>
-    <!-- SCADA/OPC UA 网关包版本（OpcUaServer 示例使用；它内部依赖 Engine/Driver 3.0.0） -->
-    <IotServerVersion>3.0.0</IotServerVersion>
+    <!-- 2026-12-11：3.0.0→3.1.0。3.1.0 已发布到 nuget.org（12/13 包；PFLite 仍缺）：
+         · 修复 ZL.License 在 WinForm UI 线程首次取指纹死锁（注册表/SMBIOS，零 WMI）
+         · 连接失败/只读写入/转换失败文案与失败分类修复
+         · IotDeviceRegistry.TryGetReusable / ProtocolMetaProvider.GetAvailableNative
+         · DLMS 只读子集按标准重做
+         版本仍只在这里改一次；所有示例（含 GettingStarted）统一引用。 -->
+    <IotEngineVersion>3.1.0</IotEngineVersion>
+    <!-- SCADA/OPC UA 网关包版本（OpcUaServer 示例使用；它内部依赖 Engine/Driver 3.1.0） -->
+    <IotServerVersion>3.1.0</IotServerVersion>
   </PropertyGroup>
 </Project>

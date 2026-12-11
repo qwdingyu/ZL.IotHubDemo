@@ -101,7 +101,7 @@ dotnet run --project samples/OpcUaClient -f net8.0 -- \
 | **质量码/时间戳** | 值更新走引擎路径，保留真实 `Quality` 与采集时间，不降级成 Good |
 | **一套采集三套出口** | REST / SignalR / OPC UA 共用同一份采集结果，不重复读 PLC |
 
-## 已知限制（3.0.0，务必先读）
+## 已知限制（3.1.0，务必先读）
 
 1. **OPC UA 写入能力**：
    - 点表显式配置 `AccessMode="ReadWrite"` 的点，OPC UA 客户端可**直接写**；

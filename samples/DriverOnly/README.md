@@ -35,7 +35,7 @@ dotnet run --project samples/DriverOnly -f net8.0 -- --protocol s7
 
 ```bash
 # 在你自己的项目目录里执行
-dotnet add package ZL.IotDriver --version 3.0.0
+dotnet add package ZL.IotDriver --version 3.1.0
 ```
 
 **不需要** `ZL.IotEngine`。
@@ -189,7 +189,7 @@ dotnet run --project samples/DriverOnly -f net8.0 -- \
 
 ## 四、只装 Driver 时，字符串怎么写？
 
-**契约收归后（本文按 3.0.0 表述，以实际发布为准）**：`WriteString` 是 `IPlcDevice` 的**契约成员**（同步 + 异步）⇒ **任何驱动都提供**，
+**契约收归后（本文按 3.1.0 表述，以实际发布为准）**：`WriteString` 是 `IPlcDevice` 的**契约成员**（同步 + 异步）⇒ **任何驱动都提供**，
 不再有"这个驱动有没有"的问题，只剩"**这个驱动支持哪些 `StringKind`**"。
 
 | 驱动 | 字符串读 | 字符串写（`WriteString` 支持的格式） |
@@ -233,12 +233,12 @@ var text = plc.ReadString("D10", 8, Encoding.ASCII);
 
 ---
 
-> [!] **版本要求：3.0.0**（2026-12-11）
+> [!] **版本要求：3.0.0 起（当前 3.1.0）**（2026-12-11）
 >
 > 本节及以下涉及 `ReadArray` / `WriteArray` / `WriteBytes` / `WriteString` 的示例，
-> **都已在 3.0.0 的契约里**（`ZL.IotDriver` 依赖的 `ZL.IotAbstraction` 3.0.0 一并升级）：
+> **都已在 3.0.0 起提供**（`ZL.IotDriver` 依赖的 `ZL.IotAbstraction` 同步升级）：
 >
-> | 用到的 API | 2.3.0 及以前 | **3.0.0（当前）** |
+> | 用到的 API | 2.3.0 及以前 | **3.1.0（当前）** |
 > |---|---|---|
 > | `IPlcDevice.WriteBytes` / `WriteString`（同步）| ❌ 不存在（只能写 `Write(addr, byte[])`）| ✅ 契约成员 |
 > | `ReadArray<T>` / `WriteArray<T>` 扩展 | ❌ 在 `ZL.IotEngine.Orchestration` ⇒ 只装 Driver **拿不到** | ✅ 在 `ZL.IotAbstraction.Orchestration` |
@@ -497,6 +497,6 @@ new 驱动 → ConnectServer() → ReadXxx() / Write() → ConnectClose()
 
 ## 十一、口径
 
-- 本文所有“实测”均指 **Windows + PlcSimulator 2.2.16 + ZL.IotDriver 3.0.0**（2026-12-11 复核）；
+- 本文所有“实测”均指 **Windows + PlcSimulator 2.2.15 + ZL.IotDriver 3.1.0**（2026-12-11 复核）；
 - 真机行为可能与仿真器不同，**以真机为准**；
 - 示例只做「最小可跑通」，不含生产级重连/限流/熔断；这些由调用方或 `ZL.IotEngine` 提供。
