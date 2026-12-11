@@ -228,11 +228,14 @@ jobs:
           set -e
           out=$(dotnet run --project samples/GettingStarted/GettingStarted.csproj -f net8.0 -c Release --no-build)
           echo "$out"
-          echo "$out" | grep -q "全部 3 个场景执行完毕，无异常" || { echo "::error::GettingStarted scenarios failed"; exit 1; }
+          echo "$out" | grep -q "全部 9 个场景执行完毕，无异常" || { echo "::error::GettingStarted scenarios failed"; exit 1; }
           echo "$out" | grep -q "写入 12345 → 读回 12345" || { echo "::error::Hello scenario did not verify write/read"; exit 1; }
           echo "$out" | grep -q "请求数减少" || { echo "::error::Batch merge scenario produced no plan"; exit 1; }
           echo "$out" | grep -q "已被隔离" || { echo "::error::Bad point was not quarantined"; exit 1; }
-          echo "✅ GettingStarted: 3 scenarios, zero external process"
+          echo "$out" | grep -q "写相同值不通知、写不同值才通知" || { echo "::error::Watch/change-notify scenario failed"; exit 1; }
+          echo "$out" | grep -q "写入与读回逐字符相同" || { echo "::error::String encoding scenario failed"; exit 1; }
+          echo "$out" | grep -q "8 个元素全部一致" || { echo "::error::Array scenario failed"; exit 1; }
+          echo "✅ GettingStarted: 9 scenarios, zero external process"
 
       - name: Dump simulator logs on failure
         if: failure()

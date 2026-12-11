@@ -24,6 +24,9 @@ internal static class ScenarioCatalog
         new ConfigFileScenario(),
         new FleetScenario(),
         new DiagnosticsScenario(),
+        new EventsScenario(),
+        new StringScenario(),
+        new ArrayScenario(),
     };
 }
 

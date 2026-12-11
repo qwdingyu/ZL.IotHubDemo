@@ -40,7 +40,46 @@ dotnet run -f net8.0 -- --help          # 列出全部场景
   ✅ GOOD_1   值=0   质量=Good
   ✅ GOOD_2   值=0   质量=Good
 ✅ 坏点被隔离，好点照常采
+
+04 配置文件装载：不改代码换设备
+装载结果：点表 2 个点位 —— COUNT、TEMP
+✅ 从文件装载的设备可正常读写
+
+05 多设备舰队：一台坏不拖垮其余
+  ✅ PLC-01 连接成功 / 🔴 PLC-04 连接失败
+✅ 3 台正常 + 1 台故障，故障未扩散
+
+06 诊断与运维：失败有原因、上线可取证
+  ReadAsync(不存在) = 成功=False 分类=ArgumentError
+  TryGetCached(SETPOINT) = 值=42 质量=Good
+✅ 可判别读 / 质量码 / 诊断快照 / 运行时增删 全部走通
+
+07 变化上报：只在值变了才通知
+  两次相同值只通知 1 次（COUNTER=100），改值再通知 1 次（COUNTER=200）
+✅ 写相同值不通知、写不同值才通知
+
+08 字符串与编码：为什么读出来是乱码
+  坑 1：GBK(936) 在 .NET 8 上默认不可用
+  坑 2：Encoding.Default 跨 TFM 不一致
+✅ 编码一致时，写入与读回逐字符相同
+
+09 数组读写：一段连续值一次拿回
+✅ 8 个元素全部一致
 ```
+
+### 九个场景各回答什么问题
+
+| # | 场景 | 回答 |
+|---|---|---|
+| 01 | Hello | 最短的完整链路怎么写 |
+| 02 | 批量合并 | 为什么快（300 点 → 3 块，99% 减少） |
+| 03 | 坏点隔离 | 一个点位坏了怎么办 |
+| 04 | 配置文件装载 | 怎么做到改配置不改代码 |
+| 05 | 多设备舰队 | 几十台设备怎么统一管、一台坏了怎么办 |
+| 06 | 诊断与运维 | 失败怎么定位、上线怎么取证 |
+| 07 | 变化上报 | 怎么避免上位机全量轮询 |
+| 08 | 字符串与编码 | 为什么读出来是乱码 |
+| 09 | 数组读写 | 一段连续值怎么一次拿回 |
 
 ---
 
@@ -88,7 +127,11 @@ var read = device.Read<short>("COUNT");          // DeviceResult<short>，失败
 |---|---|
 | 换成真实 Siemens / Modbus / 三菱… | `Scenarios/HelloScenario.cs` 顶部注释，改两行配置 |
 | 多点位采集、批量合并调优 | `Scenarios/BatchReadScenario.cs` |
-| 坏点隔离 / 质量码 / 诊断 | `Scenarios/BadPointScenario.cs` |
+| 坏点隔离 / 质量码 | `Scenarios/BadPointScenario.cs` |
+| 变化上报（替代全量轮询） | `Scenarios/EventsScenario.cs` |
+| 字符串乱码排查 | `Scenarios/StringScenario.cs` |
+| 数组/连续段读写 | `Scenarios/ArrayScenario.cs` |
+| 诊断快照、运行时增删设备 | `Scenarios/DiagnosticsScenario.cs` |
 | 多台设备统一启停、健康表 | `samples/MultiDevice` |
 | 业务壳、运行时增删设备、诊断报告 | `samples/Advanced` |
 | 只装驱动不装引擎 | `samples/DriverOnly` |
