@@ -8,8 +8,8 @@
 plcsim --protocols opcua  (OPC UA Server, 4899)
         │
         ▼
-OpcUaClientDriver (本示例)
-        │  NodeId: ns=2;s=opcua.temp
+IotDevice.Open("opcua-sim.xml")   （与 S7/Modbus 同一个门面）
+        │  TagId → NodeId: ns=2;s=opcua.temp
         ▼
 控制台输出 / 后续可接入业务
 ```
@@ -35,7 +35,7 @@ dotnet run --project samples/OpcUaClient -f net8.0
 ```
   端点：opc.tcp://127.0.0.1:4899
 
-✅ 已连接（OpcUaClientDriver）
+✅ 已连接（opcua）
 
       count      = 65535   （ns=2;s=opcua.count）
       temp       = 2.36E-38（ns=2;s=opcua.temp；仿真器未设初值 ⇒ 任意 float）
@@ -66,7 +66,7 @@ dotnet run --project samples/OpcUaClient -f net8.0 -- \
 ```
   端点：opc.tcp://127.0.0.1:4840
 
-✅ 已连接（OpcUaClientDriver）
+✅ 已连接（opcua）
 
       Temperature = 2.360172E-38   （ns=2;s=tag.PLC001.Temperature）
       Pressure    = 205885        （ns=2;s=tag.PLC001.Pressure）
@@ -76,6 +76,7 @@ dotnet run --project samples/OpcUaClient -f net8.0 -- \
 ```
 
 节点规则与 Server 启动日志一致：`ns=2;s=tag.<设备>.<点位>`。
+（点位的**打印顺序**按点表装载顺序，可能与上面不同；值以实际为准。）
 
 > OPC UA Server 示例的地址空间目前是**只读**的（写入走 REST `batch-write`），
 > 所以 `opcua-server.xml` 里的 Setpoint 没有 `AccessMode=ReadWrite`，
@@ -96,10 +97,11 @@ dotnet run --project samples/OpcUaClient -f net8.0 -- \
 1. **NodeId 是字符串**：`ns=2;s=opcua.temp`。
    `ns=2;i=10000` / `ns=2;i=2` 会返回 `BadNodeIdUnknown`（仿真器当前实现）。
 2. **3.0.0 起 `NativeDriversPlugin` 已注册 `opcua` 协议键**（`NativeDriversPlugin.cs`，
-   别名 `opcua-client` / `ua`），所以也可以用 `DriverFactory.Create` + 点表；
-   本示例仍直接使用 `OpcUaClientDriver`，是为了把「一个 NodeId 一次读」这件事写得更直观。
+   别名 `opcua-client` / `ua`）⇒ **本示例用 `IotDevice.Open(configPath)`，与 S7/Modbus 完全同一个门面**：
+   不需要 `new OpcUaClientDriver`、不需要 `ConnectServer`/`ConnectClose`。
+   NodeId 写在 XML 的 `<TagItem Address="ns=2;s=...">` 里，代码只认 TagId。
    - 地址 = 标准 NodeId 字符串（`ns=2;s=Demo.Tag` / `ns=3;i=1001`），原样透传、**不参与块合并**；
-   - `netstandard2.0` 目标下不注册（OPCFoundation 无该 TFM）。
+   - `netstandard2.0` 目标下不注册（OPCFoundation 无该 TFM）——该 TFM 请直连驱动。
 3. **安全策略**：当前客户端/仿真器示例都走 `None`（明文），只适合内网/POC。
    `OpcUaClientDriver` 的非 `None` 策略尚未接线，配置了会明确失败而不是静默降级。
 4. **写能力**：

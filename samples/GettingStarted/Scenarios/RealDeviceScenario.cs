@@ -65,7 +65,7 @@ public sealed class RealDeviceScenario : IScenario
             log("       ZL_DEMO_TYPE     = short | int | float | bool | string（默认 short）");
             log("       ZL_DEMO_WRITE    = 1（可选：做写读回自检，仅对可写点）");
             log("  2) 重新运行本场景：GettingStarted --headless 10");
-            log("  3) 连不上时看 LastError —— 它会给出端点、协议与该查的三件事。");
+            log("  3) 连不上时按提示的三条排查：端点 / 协议键 / 先用 virtual 验证代码。");
             log(string.Empty);
             log("ℹ️ 同一个协议键也能直接写进 XML 配置文件（见场景 04），效果相同。");
             return Task.CompletedTask;
@@ -101,8 +101,13 @@ public sealed class RealDeviceScenario : IScenario
         if (!device.IsConnected)
         {
             log(string.Empty);
-            log("❌ 未连接。LastError 如下（照着逐条排查）：");
-            log("   " + device.LastError);
+            log("❌ 未连接。按下面三条排查（LastError 只说明最后一次尝试的结果，不一定包含下一步）：");
+            log($"   端点：{ip}:{port}   协议：{protocol}   地址：{address}");
+            log($"   LastError：{device.LastError}");
+            log(string.Empty);
+            log("   ① 端点是否可达：对端 PLC/网关是否上电、网线/防火墙、端口是否被别的进程占用；");
+            log($"   ② 协议键是否与设备一致：siemens-s7 / modbus-tcp / melsec-mc / omron-fins-tcp（当前 = {protocol}）；");
+            log("   ③ 想先验证代码路径：把 ZL_DEMO_PROTOCOL 改成 virtual（或直接跑场景 01）——能跑通就说明是设备侧问题。");
             return Task.CompletedTask;
         }
 
@@ -127,7 +132,7 @@ public sealed class RealDeviceScenario : IScenario
         }
 
         log(string.Empty);
-        log("提示：连不上时 LastError 会给出端点/协议/三条排查建议；");
+        log("提示：连不上时按上面三条排查（端点 / 协议键 / 先用 virtual 验证代码）；");
         log("      想先验证代码路径，把 Protocol 改成 virtual 即可（见场景 01）。");
         return Task.CompletedTask;
     }

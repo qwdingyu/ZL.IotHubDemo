@@ -259,8 +259,10 @@ dotnet add package ZL.IotDriver    # 64 个协议驱动（独立插件包）
 | `using ZL.IotHub.Notifications;` | `using ZL.IotEngine.Notifications;` |
 | `using ZL.Tag;` | `using ZL.IotAbstraction.Tag;` |
 
-> 🔴 **只装 `ZL.IotEngine` 会报** `不支持的协议类型 'siemens-s7'。可选：（空）`
-> —— 因为没有驱动包时注册表为空（**这是设计，不是缺陷**）。
+> 🔴 **只装 `ZL.IotEngine`**（没装驱动包）时，`IotDevice.Open` 会抛 3.0.0 的这句：
+> `配置错误：不支持的协议 'siemens-s7'。请检查 Protocol 拼写，或确认对应插件已加载。`
+> —— 别怀疑拼写：这时协议表是空的（**设计如此**）。
+> 修法：`dotnet add package ZL.IotDriver`（两个包必须同时引用）。
 
 **另两处行为差异**（都是刻意设计 ✓）：
 

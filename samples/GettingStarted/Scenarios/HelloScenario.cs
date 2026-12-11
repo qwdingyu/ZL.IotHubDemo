@@ -59,7 +59,7 @@ public sealed class HelloScenario : IScenario
             log("   " + device.LastError);
             log(string.Empty);
             log("   提示：本场景用 Protocol=\"virtual\"（进程内虚拟 PLC）应当总是连通；");
-            log("        若换成真实设备后看到这里，先按上面的排查建议逐条确认。");
+            log("        若换成真实设备后看到这里，按场景 10 的三条排查（端点 / 协议键 / 先用 virtual 验证代码）。");
             return;
         }
 
