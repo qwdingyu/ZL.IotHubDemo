@@ -104,16 +104,30 @@ internal static class Program
         }
 
         int failed = 0;
+        int selfReportedFailures = 0;
         foreach (var scenario in scenarios)
         {
             Console.WriteLine(new string('═', 70));
             Console.WriteLine(scenario.Title);
             Console.WriteLine(new string('═', 70));
 
+            // 🔴【2026-12-11 修真实缺陷】原实现只统计"抛异常"，而场景自身的断言
+            //   是通过 `log("❌ ...")` 表达的 ⇒ **场景判自己不达标、退出码仍是 0**
+            //   ⇒ CI 拿到 exit 0 直接放行，等于假绿。
+            //   修法：拦截输出中的行首 ❌（场景统一用它表示不达标），据此计入失败。
+            //   ⚠️ 只认**行首**的 ❌：正文里引用"❌/✅"做对比说明时不会误判。
+            bool sawFailureMark = false;
+            void Capture(string line)
+            {
+                Console.WriteLine(line);
+                if (!sawFailureMark && line != null && line.TrimStart().StartsWith("❌", StringComparison.Ordinal))
+                    sawFailureMark = true;
+            }
+
             using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             try
             {
-                scenario.RunAsync(Console.WriteLine, cts.Token).GetAwaiter().GetResult();
+                scenario.RunAsync(Capture, cts.Token).GetAwaiter().GetResult();
             }
             catch (Exception ex)
             {
@@ -121,13 +135,24 @@ internal static class Program
                 Console.WriteLine($"❌ 场景抛出异常：{ex.GetType().Name}: {ex.Message}");
                 Console.WriteLine(ex.StackTrace);
             }
+
+            if (sawFailureMark) selfReportedFailures++;
             Console.WriteLine();
         }
 
         Console.WriteLine(new string('─', 70));
-        Console.WriteLine(failed == 0
-            ? $"✅ 全部 {scenarios.Count} 个场景执行完毕，无异常"
-            : $"❌ {failed}/{scenarios.Count} 个场景抛出异常");
-        return failed == 0 ? 0 : 1;
+        int totalFailed = failed + selfReportedFailures;
+        if (totalFailed == 0)
+        {
+            Console.WriteLine($"✅ 全部 {scenarios.Count} 个场景执行完毕，无异常");
+            return 0;
+        }
+
+        var parts = new List<string>();
+        if (failed > 0) parts.Add($"{failed} 个抛异常");
+        if (selfReportedFailures > 0) parts.Add($"{selfReportedFailures} 个自报不达标");
+        Console.WriteLine($"❌ {totalFailed}/{scenarios.Count} 个场景未通过（{string.Join("、", parts)}）");
+        // 退出码必须非 0：CI/脚本据此判定，否则"跑完就算过"。
+        return 1;
     }
 }

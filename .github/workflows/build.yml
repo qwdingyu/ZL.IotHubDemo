@@ -226,18 +226,20 @@ jobs:
       - name: Run GettingStarted (zero external process, must pass)
         run: |
           set -e
+          # GettingStarted 现在**自己会返回非 0**：场景自报不达标（行首 ❌）也计入失败。
+          # （2026-12-11 修：原来只统计"抛异常"，场景打印 ❌ 仍 exit 0 ⇒ CI 假绿。）
+          # ⇒ `set -e` + 直接执行即可判定；下面的 grep 只是把"具体哪一条没过"说清楚。
           out=$(dotnet run --project samples/GettingStarted/GettingStarted.csproj -f net8.0 -c Release --no-build)
           echo "$out"
           echo "$out" | grep -q "全部 10 个场景执行完毕，无异常" || { echo "::error::GettingStarted scenarios failed"; exit 1; }
           echo "$out" | grep -q "写入 12345 → 读回 12345" || { echo "::error::Hello scenario did not verify write/read"; exit 1; }
           echo "$out" | grep -q "请求数减少" || { echo "::error::Batch merge scenario produced no plan"; exit 1; }
           echo "$out" | grep -q "已被隔离" || { echo "::error::Bad point was not quarantined"; exit 1; }
-          echo "$out" | grep -q "写相同值不通知、写不同值才通知" || { echo "::error::Watch/change-notify scenario failed"; exit 1; }
+          echo "$out" | grep -q "写相同值不重复通知、写不同值才通知" || { echo "::error::Watch/change-notify scenario failed"; exit 1; }
           echo "$out" | grep -q "写入与读回逐字符相同" || { echo "::error::String encoding scenario failed"; exit 1; }
           echo "$out" | grep -q "8 个元素全部一致" || { echo "::error::Array scenario failed"; exit 1; }
-          # 场景10：未配置环境变量时必须只打印引导（入门路径不因"没真机"报错）
           echo "$out" | grep -q "只做引导，不连接设备" || { echo "::error::RealDevice scenario should print guidance when unconfigured"; exit 1; }
-          echo "✅ GettingStarted: 10 scenarios, zero external process"
+          echo "✅ GettingStarted: 10 scenarios, zero external process (exit code enforced)"
 
       - name: Dump simulator logs on failure
         if: failure()

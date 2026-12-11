@@ -83,7 +83,28 @@ public sealed class EventsScenario : IScenario
         }
 
         log(string.Empty);
-        log("✅ 写相同值不通知、写不同值才通知 —— 上位机不必再全量轮询");
-        log("   （门面 Dispose 时也会统一退订；显式 using 只是更早释放）");
+        // 真断言：两次写同值 100 只该产生 1 次「=100」通知；写 200 再产生 1 次。
+        //   不加断言的话，"一次都没收到"也会打印 ✅ —— 那是示例最不该有的假绿。
+        int n100 = 0, n200 = 0;
+        lock (gate)
+        {
+            foreach (var c in changes)
+            {
+                if (c.Contains("=100")) n100++;
+                if (c.Contains("=200")) n200++;
+            }
+        }
+        if (changes.Count == 0)
+            log("❌ 一次变化通知都没收到（订阅未生效或采集未启动）");
+        else if (n100 > 1)
+            log($"❌ 写相同值产生了 {n100} 次通知（应 ≤1）—— 去重失效");
+        else if (n200 < 1)
+            log("❌ 写入不同值（200）却没有产生通知 —— 变化检测失效");
+        else
+        {
+            log("✅ 写相同值不重复通知、写不同值才通知 —— 上位机不必再全量轮询");
+            log($"   （本次：=100 共 {n100} 次，=200 共 {n200} 次）");
+        }
+        log("   门面 Dispose 时也会统一退订；显式 using 只是更早释放。");
     }
 }

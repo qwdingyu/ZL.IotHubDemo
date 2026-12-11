@@ -93,7 +93,14 @@ public sealed class BatchReadScenario : IScenario
         }
 
         log(string.Empty);
-        log("✅ 这一步不需要连接设备：点表对不对、能压到几块，先在这里看。");
+        // 真断言：300 个连续点位必须合并成**远少于**点位数量的块；
+        //   仅打印"✅"而不比较，规划失灵时也会报成功（假绿）。
+        if (plan.Count == 0)
+            log("❌ 读取计划为空 —— 点表未生效或规划失败");
+        else if (plan.Count >= tags.Count)
+            log($"❌ 未发生合并（{tags.Count} 点 → {plan.Count} 块）—— 检查地址是否连续、协议是否为单值类");
+        else
+            log("✅ 这一步不需要连接设备：点表对不对、能压到几块，先在这里看。");
         log("   提示：真机连接后块数还会再变一次——S7 要连上才知道实际 PDU 大小，");
         log("        届时引擎会用协商后的块上限重新规划。");
         return Task.CompletedTask;
