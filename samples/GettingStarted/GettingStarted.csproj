@@ -55,8 +55,14 @@
       它是 DevelopmentDependency：只用于示例/单测，不会被下游当生产依赖传递。
       有了它，入门场景不需要起仿真器、不需要真 PLC 就能跑通
       （这正是 815 方案里「零外部进程」那条目标的落点）。
+
+      ⚠️ 必须 `PrivateAssets="all"`：该包的 nuspec 虽有 developmentDependency=true，
+         但 NuGet **不会**因此阻止依赖传递——实测下游仍会被带进 ZL.IotHub.Testing。
+         加了 PrivateAssets 后打包时才真正不写入下游依赖（详见主仓 docs/842 L-6）。
+         本工程是 WinExe（不打包），但保持这个写法：万一将来拆成场景库也不会污染下游。
     -->
-    <PackageReference Include="ZL.IotHub.Testing" Version="$(IotEngineVersion)" />
+    <PackageReference Include="ZL.IotHub.Testing" Version="$(IotEngineVersion)"
+                      PrivateAssets="all" />
   </ItemGroup>
 
 </Project>
