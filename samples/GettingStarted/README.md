@@ -8,7 +8,8 @@
 
 ```bash
 cd samples/GettingStarted
-dotnet run -f net8.0-windows        # Windows：图形引导页
+dotnet run -f net8.0-windows        # Windows：图形引导页（需 .NET 8 桌面运行时）
+dotnet run -f net48                 # 老工控机：WinForm 同款（Win10/11 自带 .NET Framework 4.8）
 ```
 
 Linux / CI / 无界面环境：
