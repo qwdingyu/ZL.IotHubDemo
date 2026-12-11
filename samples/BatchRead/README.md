@@ -112,16 +112,16 @@ dotnet run -f net8.0 -- --tags 1000
 - **PLC 负载**同步下降：每次请求的协议开销、连接/队列争用都省掉；
 - 点表越"连续"，收益越大；**点表乱跳**时块数会变多，但引擎仍会做**最大 gap/块大小**的折中。
 
-> 想看"坏点隔离"（一个坏点不拖垮整块）→ [`BadPointIsolation`](../BadPointIsolation)。
-> 想看"变化上报/死区"→ [`Events`](../Events)。
+> 想看"坏点隔离"（一个坏点不拖垮整块）→ [GettingStarted 场景 03](../GettingStarted/Scenarios/BadPointScenario.cs)。
+> 想看"变化上报/死区"→ [GettingStarted 场景 07](../GettingStarted/Scenarios/EventsScenario.cs)。
 
 ## 下一步（按现场问题选）
 
-- 想看**值变化才回调** → [`Events`](../Events)
+- 想看**值变化才回调** → [GettingStarted 场景 07](../GettingStarted/Scenarios/EventsScenario.cs)
 - 想看**Modbus 地址怎么写** → [`Modbus`](../Modbus)
-- 想看**数组批量读写** → [`ArrayIO`](../ArrayIO)
+- 想看**数组批量读写** → [GettingStarted 场景 09](../GettingStarted/Scenarios/ArrayScenario.cs)
 - 想看**字符串/中文编码** → [`StringIO`](../StringIO)
-- 想看**坏点隔离** → [`BadPointIsolation`](../BadPointIsolation)
+- 想看**坏点隔离** → [GettingStarted 场景 03](../GettingStarted/Scenarios/BadPointScenario.cs)
 
-> 以上都跑过之后，进入多设备：[`MultiDevice`](../MultiDevice) →
+> 以上都跑过之后，进入多设备：[GettingStarted 场景 05](../GettingStarted/Scenarios/FleetScenario.cs) →
 > 交付/运维：[`Advanced`](../Advanced)。

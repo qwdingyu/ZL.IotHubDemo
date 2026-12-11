@@ -5,8 +5,13 @@ on:
     branches: [ main ]
   pull_request:
   workflow_dispatch:
+  # nightly 真仿真器一致性（UTC 18:00 = 中国次日 02:00）
+  schedule:
+    - cron: '0 18 * * *'
 
 jobs:
+  # ── 日常 PR：只构建 + 零外部进程的 GettingStarted ────────────────────────
+  # 815 §6.5：入门路径必须先于任何仿真器步骤执行；仿真器在 nightly job。
   build-and-run:
     runs-on: ubuntu-latest
     steps:
@@ -17,19 +22,10 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      # 2026-11-07 升级：原 CI **只 build 不跑** ✗
-      #   而示例的价值在"能跑通" ✓ ⇒ 加真实运行 + 断言输出 ✓
-      # 2026-11-07：示例现为 **多目标** `net8.0;net48` ✓
-      #   · net48 是 WinForm 主力 ⇒ **必须编译验证** ✓（Linux 上可编译，只是不能 run ✓）
-      #   · net8.0 用于**真实运行**（Linux 无 .NET Framework 运行时 ✗）
-      # [2026-12-11] GettingStarted 引入了 net8.0-windows（WinForm）目标。
-      #   net8.0-windows **无法在 ubuntu 上构建**（需要 Windows 桌面 SDK / WinForms targeting pack），
-      #   而 WinForm 只是宿主壳——场景逻辑与 net8.0 目标逐字相同（同一份源码，只是 #if WINDOWS_FORMS）。
-      #   ⇒ Linux CI 上：GettingStarted 只构 net8.0；其余 12 个示例照常（含 net48 编译验证）。
-      - name: Build all samples (net8.0 + net48)
+      - name: Build all 8 samples (net8.0 + net48)
         run: |
           set -e
-          # 12 个既有示例：多目标 net8.0;net48，Linux 可全部编译（SDK 自带 net48 参考程序集）
+          # 7 个非 GettingStarted 工程：Linux 可构建全部 TFM（含 net48 编译验证）
           for proj in samples/*/*.csproj; do
             case "$proj" in
               *GettingStarted*) continue ;;
@@ -37,198 +33,23 @@ jobs:
             echo "── build $proj"
             dotnet build "$proj" -c Release --nologo
           done
-          # GettingStarted：Linux 只构 net8.0（winform 目标在 Windows 上验）
-          echo "── build GettingStarted (net8.0 only on Linux)"
+          # GettingStarted：Linux 只构 net8.0（WinForm 目标在 Windows job 验证）
           dotnet build samples/GettingStarted/GettingStarted.csproj -c Release -f net8.0 --nologo
-
-      - name: Install simulator (PlcSimulator.Cli)
-        run: |
-          dotnet tool install -g PlcSimulator.Cli --version 2.2.15
-          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
 
       - name: Prepare Linux license fingerprint
         run: |
-          # ZL.License 2.3.0：若 /sys/class/dmi/id/product_uuid 存在但不可读，
-          # MachineFingerprint 会抛 UnauthorizedAccessException（GitHub runner 上该文件是 root-only）。
-          # 先尝试放开读权限；若 sysfs 不允许 chmod，则用空文件 bind 覆盖，
-          # 让指纹回退到可读的 /etc/machine-id（不是绕过授权，只是让 Linux 容器能正常取指纹）。
+          # GitHub runner 的 product_uuid 可能 root-only；放开读取或让指纹回退到 /etc/machine-id。
           if [ -e /sys/class/dmi/id/product_uuid ] && [ ! -r /sys/class/dmi/id/product_uuid ]; then
             sudo chmod a+r /sys/class/dmi/id/product_uuid 2>/dev/null || true
           fi
           if [ -e /sys/class/dmi/id/product_uuid ] && [ ! -r /sys/class/dmi/id/product_uuid ]; then
             sudo mount --bind /dev/null /sys/class/dmi/id/product_uuid 2>/dev/null || true
           fi
-          if [ -e /sys/class/dmi/id/product_uuid ] && [ ! -r /sys/class/dmi/id/product_uuid ]; then
-            echo "::warning::product_uuid still unreadable; license fingerprint may fail"
-          fi
 
-      - name: Start S7 simulator (31002)
-        run: |
-          nohup plcsim --headless --auto-start --stay-alive \
-            --protocols s7 --ports s7=31002 > /tmp/sim-s7.log 2>&1 &
-          for i in $(seq 1 60); do
-            grep -q HEADLESS_READY /tmp/sim-s7.log && break; sleep 1
-          done
-          grep -q HEADLESS_READY /tmp/sim-s7.log || { echo "::error::simulator not ready"; tail -20 /tmp/sim-s7.log; exit 1; }
-          echo "✅ simulator ready"
-
-      - name: Run QuickStart (must print SMOKE ok)
-        run: |
-          set -e
-          out=$(dotnet run --project samples/QuickStart/QuickStart.csproj -f net8.0 -c Release --no-build)
-          echo "$out"
-          echo "$out" | grep -q "写入=读回" || { echo "::error::QuickStart did not verify write/read"; exit 1; }
-
-      - name: Run DriverOnly (S7, only ZL.IotDriver)
-        run: |
-          set -e
-          out=$(dotnet run --project samples/DriverOnly/DriverOnly.csproj -f net8.0 -c Release --no-build -- --protocol s7)
-          echo "$out"
-          echo "$out" | grep -q "S7 读/写/回读一致" || { echo "::error::DriverOnly S7 failed"; exit 1; }
-
-      - name: Start OPC UA simulator (4899) and run OpcUaClient
-        run: |
-          set -e
-          nohup plcsim --headless --auto-start --stay-alive             --protocols opcua --ports opcua=4899             --points-file samples/OpcUaClient/points.json > /tmp/sim-opcua.log 2>&1 &
-          for i in $(seq 1 60); do
-            grep -q HEADLESS_READY /tmp/sim-opcua.log && break; sleep 1
-          done
-          grep -q HEADLESS_READY /tmp/sim-opcua.log || { echo "::error::opcua simulator not ready"; tail -30 /tmp/sim-opcua.log; exit 1; }
-          out=$(dotnet run --project samples/OpcUaClient/OpcUaClient.csproj -f net8.0 -c Release --no-build)
-          echo "$out"
-          echo "$out" | grep -q "OPC UA 读/写链路验证通过" || { echo "::error::OpcUaClient failed"; exit 1; }
-
-      - name: Run StringIO (string write must read back)
-        run: |
-          set -e
-          out=$(dotnet run --project samples/StringIO/StringIO.csproj -f net8.0 -c Release --no-build)
-          echo "$out"
-          echo "$out" | grep -q "字符串写入 = 回读" || { echo "::error::StringIO failed"; exit 1; }
-
-      - name: Run ArrayIO (array write must read back)
-        run: |
-          set -e
-          out=$(dotnet run --project samples/ArrayIO/ArrayIO.csproj -f net8.0 -c Release --no-build)
-          echo "$out"
-          echo "$out" | grep -q "数组写入 = 回读" || { echo "::error::ArrayIO failed"; exit 1; }
-
-      - name: Run BatchRead (must merge into blocks)
-        run: |
-          set -e
-          out=$(dotnet run --project samples/BatchRead/BatchRead.csproj -f net8.0 -c Release --no-build)
-          echo "$out"
-          echo "$out" | grep -q "合并后块数" || { echo "::error::BatchRead produced no blocks"; exit 1; }
-
-      - name: Run Events (must receive callbacks)
-        run: |
-          set -e
-          out=$(dotnet run --project samples/Events/Events.csproj -f net8.0 -c Release --no-build -- --seconds 8)
-          echo "$out"
-          echo "$out" | grep -q "值变化回调" || { echo "::error::Events got no callbacks"; exit 1; }
-
-      - name: Start Modbus simulator (31502)
-        run: |
-          nohup plcsim --headless --auto-start --stay-alive \
-            --protocols modbus-tcp --ports modbus=31502 > /tmp/sim-mb.log 2>&1 &
-          for i in $(seq 1 60); do
-            grep -q HEADLESS_READY /tmp/sim-mb.log && break; sleep 1
-          done
-          grep -q HEADLESS_READY /tmp/sim-mb.log || { echo "::error::modbus simulator not ready"; exit 1; }
-
-      - name: Run Modbus (write must read back)
-        run: |
-          set -e
-          out=$(dotnet run --project samples/Modbus/Modbus.csproj -f net8.0 -c Release --no-build)
-          echo "$out"
-          echo "$out" | grep -q "接入正常" || { echo "::error::Modbus sample failed"; exit 1; }
-
-      - name: Run DriverOnly (Modbus, only ZL.IotDriver)
-        run: |
-          set -e
-          out=$(dotnet run --project samples/DriverOnly/DriverOnly.csproj -f net8.0 -c Release --no-build -- --protocol modbus)
-          echo "$out"
-          echo "$out" | grep -q "Modbus 读/写/回读一致" || { echo "::error::DriverOnly Modbus failed"; exit 1; }
-
-      - name: Start Omron FINS simulator (9600) and run DriverOnly
-        run: |
-          set -e
-          nohup plcsim --headless --auto-start --stay-alive \
-            --protocols fins-tcp --ports fins-tcp=9600 > /tmp/sim-fins.log 2>&1 &
-          for i in $(seq 1 60); do
-            grep -q HEADLESS_READY /tmp/sim-fins.log && break; sleep 1
-          done
-          grep -q HEADLESS_READY /tmp/sim-fins.log || { echo "::error::fins simulator not ready"; tail -30 /tmp/sim-fins.log; exit 1; }
-          out=$(dotnet run --project samples/DriverOnly/DriverOnly.csproj -f net8.0 -c Release --no-build -- --protocol omron)
-          echo "$out"
-          echo "$out" | grep -q "Omron 读/写/回读一致" || { echo "::error::DriverOnly Omron failed"; exit 1; }
-
-      - name: Start Mitsubishi MC simulator (32000) and run DriverOnly
-        run: |
-          set -e
-          nohup plcsim --headless --auto-start --stay-alive \
-            --protocols melsec-mc --ports melsec-mc=32000 > /tmp/sim-mc.log 2>&1 &
-          for i in $(seq 1 60); do
-            grep -q HEADLESS_READY /tmp/sim-mc.log && break; sleep 1
-          done
-          grep -q HEADLESS_READY /tmp/sim-mc.log || { echo "::error::melsec simulator not ready"; tail -30 /tmp/sim-mc.log; exit 1; }
-          out=$(dotnet run --project samples/DriverOnly/DriverOnly.csproj -f net8.0 -c Release --no-build -- --protocol melsec)
-          echo "$out"
-          echo "$out" | grep -q "Melsec 读/写/回读一致" || { echo "::error::DriverOnly Melsec failed"; exit 1; }
-
-      - name: Run OpcUaServer + OpcUaClient (S7 -> OPC UA)
-        run: |
-          set -e
-          cd samples/OpcUaServer
-          nohup dotnet bin/Release/net8.0/ZL.IotHub.Sample.OpcUaServer.dll > /tmp/opcua-server.log 2>&1 &
-          echo $! > /tmp/opcua-server.pid
-          cd ../..
-          for i in $(seq 1 60); do
-            curl -sf http://localhost:5080/health >/dev/null 2>&1 && break; sleep 1
-          done
-          curl -sf http://localhost:5080/health >/dev/null 2>&1 || { echo "::error::OpcUaServer not ready"; tail -60 /tmp/opcua-server.log; exit 1; }
-          sleep 2
-          write_out=$(curl -sS -X POST 'http://localhost:5080/api/devices/PLC001/batch-write?verify=true' \
-            -H 'Content-Type: application/json' \
-            -d '{"writes":[{"tagId":"Setpoint","value":66.5}]}')
-          echo "$write_out"
-          echo "$write_out" | grep -q '"match":true' || { echo "::error::OpcUaServer REST write failed"; tail -60 /tmp/opcua-server.log; exit 1; }
-          out=$(dotnet run --project samples/OpcUaClient/OpcUaClient.csproj -f net8.0 -c Release --no-build -- --config samples/OpcUaClient/opcua-server.xml)
-          echo "$out"
-          echo "$out" | grep -q "OPC UA 读取链路验证通过" || { echo "::error::OpcUaServer OPC UA read failed"; tail -60 /tmp/opcua-server.log; exit 1; }
-          echo "$out" | grep -q 'Setpoint.*66.5' || { echo "::error::OpcUaServer did not expose REST-written value over OPC UA"; exit 1; }
-          kill $(cat /tmp/opcua-server.pid) 2>/dev/null || true
-
-      - name: Run MultiDevice (3 up / 1 down, no cascade)
-        run: |
-          set -e
-          for p in 31101 31102 31103; do
-            nohup plcsim --headless --auto-start --stay-alive \
-              --protocols s7 --ports s7=$p > /tmp/sim-$p.log 2>&1 &
-          done
-          for i in $(seq 1 90); do
-            n=$(grep -l HEADLESS_READY /tmp/sim-311*.log 2>/dev/null | wc -l)
-            [ "$n" -ge 3 ] && break; sleep 1
-          done
-          out=$(dotnet run --project samples/MultiDevice/MultiDevice.csproj -f net8.0 -c Release --no-build)
-          echo "$out"
-          echo "$out" | grep -q "启动成功 3 台" || { echo "::error::MultiDevice isolation broken"; exit 1; }
-
-      - name: Run BadPointIsolation (good points must survive)
-        run: |
-          set -e
-          out=$(dotnet run --project samples/BadPointIsolation/BadPointIsolation.csproj -f net8.0 -c Release --no-build)
-          echo "$out"
-          echo "$out" | grep -q "RUN" || { echo "::error::BadPointIsolation good points failed"; exit 1; }
-
-      # [2026-12-11] GettingStarted：**零外部进程**的引导入口。
-      #   这是 815 方案「零依赖入门路径」的落点：跑 VirtualPlc，不需要 plcsim。
-      #   CI 必须在**没有**任何仿真器的前提下跑通它——那正是客户的第一体验。
+      # 零外部进程：VirtualPlc 全在进程内；这是客户的第一体验，必须每次 PR 都跑。
       - name: Run GettingStarted (zero external process, must pass)
         run: |
           set -e
-          # GettingStarted 现在**自己会返回非 0**：场景自报不达标（行首 ❌）也计入失败。
-          # （2026-12-11 修：原来只统计"抛异常"，场景打印 ❌ 仍 exit 0 ⇒ CI 假绿。）
-          # ⇒ `set -e` + 直接执行即可判定；下面的 grep 只是把"具体哪一条没过"说清楚。
           out=$(dotnet run --project samples/GettingStarted/GettingStarted.csproj -f net8.0 -c Release --no-build)
           echo "$out"
           echo "$out" | grep -q "全部 10 个场景执行完毕，无异常" || { echo "::error::GettingStarted scenarios failed"; exit 1; }
@@ -236,21 +57,14 @@ jobs:
           echo "$out" | grep -q "请求数减少" || { echo "::error::Batch merge scenario produced no plan"; exit 1; }
           echo "$out" | grep -q "已被隔离" || { echo "::error::Bad point was not quarantined"; exit 1; }
           echo "$out" | grep -q "写相同值不重复通知、写不同值才通知" || { echo "::error::Watch/change-notify scenario failed"; exit 1; }
+          echo "$out" | grep -q "全局 PlcNotificationHub 也收到" || { echo "::error::Global hub scenario failed"; exit 1; }
           echo "$out" | grep -q "写入与读回逐字符相同" || { echo "::error::String encoding scenario failed"; exit 1; }
           echo "$out" | grep -q "8 个元素全部一致" || { echo "::error::Array scenario failed"; exit 1; }
+          echo "$out" | grep -q "文件舰队" || { echo "::error::File fleet scenario missing"; exit 1; }
           echo "$out" | grep -q "只做引导，不连接设备" || { echo "::error::RealDevice scenario should print guidance when unconfigured"; exit 1; }
           echo "✅ GettingStarted: 10 scenarios, zero external process (exit code enforced)"
 
-      - name: Dump simulator logs on failure
-        if: failure()
-        run: tail -50 /tmp/sim-*.log /tmp/opcua-server.log 2>/dev/null || true
-
-  # [2026-12-11] WinForm 宿主的编译验证（补 L-2 缺口）。
-  #   为什么必须单独跑 Windows：
-  #   · MainForm.cs 整体在 `#if WINDOWS_FORMS` 里，而 Linux job 只构 `net8.0`
-  #     ⇒ **WinForm 代码从未被 CI 编译过**（改坏了也没人发现）；
-  #   · `net8.0-windows` 需要 Windows 桌面 SDK，ubuntu 上构不了。
-  #   只 build + headless 跑（不开窗口）：01–09 是进程内虚拟 PLC，零外部依赖。
+  # ── Windows：WinForm 目标编译 + headless 运行（补 L-2）────────────────────
   build-winforms:
     runs-on: windows-latest
     steps:
@@ -261,8 +75,6 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      # 一次构建三个 TFM：net48（WinForm 主力客户群）、net8.0（无 GUI 的 CI 入口）、
-      # net8.0-windows（真正的 WinForm 宿主）。
       - name: Build GettingStarted (net48 + net8.0 + net8.0-windows)
         run: dotnet build samples/GettingStarted/GettingStarted.csproj -c Release --nologo
 
@@ -272,3 +84,132 @@ jobs:
       - name: Run headless on net48 (.NET Framework runtime)
         run: dotnet run --project samples/GettingStarted/GettingStarted.csproj -c Release -f net48 --no-build -- --headless
 
+  # ── nightly / 手动：真仿真器一致性（不阻塞日常 PR）────────────────────────
+  nightly-real-sim:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build all 8 samples
+        run: |
+          set -e
+          for proj in samples/*/*.csproj; do
+            case "$proj" in
+              *GettingStarted*) continue ;;
+            esac
+            dotnet build "$proj" -c Release --nologo
+          done
+          dotnet build samples/GettingStarted/GettingStarted.csproj -c Release -f net8.0 --nologo
+
+      - name: Install simulator
+        run: |
+          dotnet tool install -g PlcSimulator.Cli --version 2.2.15
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      - name: Prepare Linux license fingerprint
+        run: |
+          if [ -e /sys/class/dmi/id/product_uuid ] && [ ! -r /sys/class/dmi/id/product_uuid ]; then
+            sudo chmod a+r /sys/class/dmi/id/product_uuid 2>/dev/null || true
+          fi
+          if [ -e /sys/class/dmi/id/product_uuid ] && [ ! -r /sys/class/dmi/id/product_uuid ]; then
+            sudo mount --bind /dev/null /sys/class/dmi/id/product_uuid 2>/dev/null || true
+          fi
+
+      - name: Start simulators (S7×2 / Modbus / Omron / Melsec / OPC UA)
+        run: |
+          set -e
+          # 必须 nohup：GitHub Actions 每个 run 步骤是独立 shell，后台进程要跨步骤存活。
+          # 不在本步骤设 EXIT trap（那会在步骤结束时立刻杀掉仿真器）。
+          nohup plcsim --protocols siemens-s7 --ports s7=31002 --headless --stay-alive --auto-start > /tmp/sim-s7-31002.log 2>&1 &
+          nohup plcsim --protocols siemens-s7 --ports s7=31003 --headless --stay-alive --auto-start > /tmp/sim-s7-31003.log 2>&1 &
+          nohup plcsim --protocols modbus-tcp --ports modbus=31502 --headless --stay-alive --auto-start > /tmp/sim-modbus.log 2>&1 &
+          nohup plcsim --protocols fins-tcp --ports fins-tcp=9600 --headless --stay-alive --auto-start > /tmp/sim-omron.log 2>&1 &
+          nohup plcsim --protocols melsec-mc --ports melsec-mc=32000 --headless --stay-alive --auto-start > /tmp/sim-melsec.log 2>&1 &
+          nohup plcsim --protocols opcua --ports opcua=4899 --points-file samples/OpcUaClient/points.json --headless --stay-alive --auto-start > /tmp/sim-opcua.log 2>&1 &
+          for i in $(seq 1 60); do
+            n=$(grep -l HEADLESS_READY /tmp/sim-s7-31002.log /tmp/sim-s7-31003.log /tmp/sim-modbus.log /tmp/sim-omron.log /tmp/sim-melsec.log /tmp/sim-opcua.log 2>/dev/null | wc -l)
+            [ "$n" -ge 6 ] && break
+            sleep 1
+          done
+          n=$(grep -l HEADLESS_READY /tmp/sim-s7-31002.log /tmp/sim-s7-31003.log /tmp/sim-modbus.log /tmp/sim-omron.log /tmp/sim-melsec.log /tmp/sim-opcua.log 2>/dev/null | wc -l)
+          [ "$n" -ge 6 ] || { echo "::error::simulators not ready: $n/6"; tail -30 /tmp/sim-*.log; exit 1; }
+          echo "✅ 6 simulators ready"
+
+      - name: Run StringIO (real S7 STRING)
+        run: |
+          set -e
+          out=$(dotnet run --project samples/StringIO -f net8.0 -c Release --no-build)
+          echo "$out"
+          echo "$out" | grep -q "字符串写入 = 回读" || { echo "::error::StringIO failed"; exit 1; }
+
+      - name: Run BatchRead live (connect + replan + write/read)
+        run: |
+          set -e
+          out=$(dotnet run --project samples/BatchRead -f net8.0 -c Release --no-build -- --live)
+          echo "$out"
+          echo "$out" | grep -q "合并后块数" || { echo "::error::BatchRead produced no blocks"; exit 1; }
+          echo "$out" | grep -q "连接后重新规划" || { echo "::error::BatchRead live replan missing"; exit 1; }
+
+      - name: Run Modbus (coil/register dual-area)
+        run: |
+          set -e
+          out=$(dotnet run --project samples/Modbus -f net8.0 -c Release --no-build)
+          echo "$out"
+          echo "$out" | grep -q "接入正常" || { echo "::error::Modbus sample failed"; exit 1; }
+
+      - name: Run Advanced (business shell / diagnostics / runtime add-remove)
+        run: |
+          set -e
+          out=$(dotnet run --project samples/Advanced -f net8.0 -c Release --no-build)
+          echo "$out"
+          echo "$out" | grep -q "全部跑通" || { echo "::error::Advanced sample failed"; exit 1; }
+
+      - name: Run DriverOnly (S7 / Modbus / Omron / Melsec)
+        run: |
+          set -e
+          for spec in 's7:siemens-s7:31002:S7' 'modbus:modbus-tcp:31502:Modbus' 'omron:fins-tcp:9600:Omron' 'melsec:melsec-mc:32000:Melsec'; do
+            IFS=: read -r sample proto port label <<< "$spec"
+            out=$(dotnet run --project samples/DriverOnly -f net8.0 -c Release --no-build -- --protocol "$sample")
+            echo "$out"
+            echo "$out" | grep -q "$label 读/写/回读一致" || { echo "::error::DriverOnly $label failed"; exit 1; }
+          done
+
+      - name: Run OpcUaClient (simulator read/write/readback)
+        run: |
+          set -e
+          out=$(dotnet run --project samples/OpcUaClient -f net8.0 -c Release --no-build)
+          echo "$out"
+          echo "$out" | grep -q "OPC UA 读/写链路验证通过" || { echo "::error::OpcUaClient failed"; exit 1; }
+
+      - name: Run OpcUaServer + OpcUaClient (S7 -> OPC UA / REST verify)
+        run: |
+          set -e
+          cd samples/OpcUaServer
+          nohup dotnet bin/Release/net8.0/ZL.IotHub.Sample.OpcUaServer.dll > /tmp/opcua-server.log 2>&1 &
+          server_pid=$!
+          cd ../..
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:5080/health >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -sf http://localhost:5080/health >/dev/null 2>&1 || { echo "::error::OpcUaServer not ready"; tail -60 /tmp/opcua-server.log; exit 1; }
+          write_out=$(curl -sS -X POST 'http://localhost:5080/api/devices/PLC001/batch-write?verify=true' \
+            -H 'Content-Type: application/json' \
+            -d '{"writes":[{"tagId":"Setpoint","value":66.5}]}')
+          echo "$write_out"
+          echo "$write_out" | grep -q '"match":true' || { echo "::error::OpcUaServer REST write failed"; exit 1; }
+          out=$(dotnet run --project samples/OpcUaClient -f net8.0 -c Release --no-build -- --config samples/OpcUaClient/opcua-server.xml)
+          echo "$out"
+          echo "$out" | grep -q "OPC UA 读取链路验证通过" || { echo "::error::OpcUaServer OPC UA read failed"; exit 1; }
+          echo "$out" | grep -q 'Setpoint.*66.5' || { echo "::error::OpcUaServer did not expose REST-written value"; exit 1; }
+          kill "$server_pid" 2>/dev/null || true
+
+      - name: Dump simulator logs on failure
+        if: failure()
+        run: tail -60 /tmp/sim-*.log /tmp/opcua-server.log 2>/dev/null || true

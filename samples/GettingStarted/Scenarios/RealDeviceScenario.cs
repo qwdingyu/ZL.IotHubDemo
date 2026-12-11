@@ -61,7 +61,7 @@ public sealed class RealDeviceScenario : IScenario
             log("       ZL_DEMO_PROTOCOL = siemens-s7 | modbus-tcp | melsec-mc | omron-fins-tcp | …");
             log("       ZL_DEMO_IP       = 设备 IP（如 192.168.0.10）");
             log("       ZL_DEMO_PORT     = 端口（S7=102，Modbus TCP=502，三菱 MC=5000…）");
-            log("       ZL_DEMO_ADDRESS  = 一个点位地址（S7: DB1.DBW0；Modbus: HR0；三菱: D100）");
+            log("       ZL_DEMO_ADDRESS  = 一个点位地址（S7: DB1.DBW0；Modbus: 0；三菱: D100）");
             log("       ZL_DEMO_TYPE     = short | int | float | bool | string（默认 short）");
             log("       ZL_DEMO_WRITE    = 1（可选：做写读回自检，仅对可写点）");
             log("  2) 重新运行本场景：GettingStarted --headless 10");
@@ -151,7 +151,7 @@ public sealed class RealDeviceScenario : IScenario
     private static string DefaultAddress(string protocol) => protocol.ToLowerInvariant() switch
     {
         "siemens-s7" => "DB1.DBW0",
-        "modbus-tcp" => "HR0",
+        "modbus-tcp" => "0",
         "melsec-mc" => "D0",
         "omron-fins-tcp" => "D0",
         _ => "0",

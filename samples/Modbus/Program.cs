@@ -1,10 +1,10 @@
 // ═══════════════════════════════════════════════════════════════════════
 //  ZL.IotHub 示例：Modbus TCP 接入
 //
-//  和 QuickStart（S7）是同一套用法，只换三样东西：
+//  和 GettingStarted 场景 01（S7）是同一套用法，只换三样东西：
 //      Protocol  → "modbus-tcp"
-//      地址写法  → 纯数字偏移量（见下方 ⚠️）
-//      多两个参数 → Station（站号）、AddressStartWithZero（地址是否从 0 开始）
+//      地址写法  → 推荐纯数字零基偏移（见下方 ⚠️）
+//      多两个参数 → Station（站号）、ModbusAddressing（modicon/raw）
 //
 //  准备（另开一个窗口）：
 //      plcsim --protocols modbus-tcp --ports modbus=31502 --headless --auto-start

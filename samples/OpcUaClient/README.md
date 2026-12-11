@@ -115,5 +115,5 @@ dotnet run --project samples/OpcUaClient -f net8.0 -- \
 ## 相关
 
 - 我们作为 OPC UA Server → [`../OpcUaServer`](../OpcUaServer)
-- 最小采集闭环 → [`../QuickStart`](../QuickStart)
+- 最小采集闭环 → [GettingStarted 场景 01](../GettingStarted/Scenarios/HelloScenario.cs)
 - 批量读取核心价值 → [`../BatchRead`](../BatchRead)

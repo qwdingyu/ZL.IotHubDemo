@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using ZL.IotAbstraction.Tag;
@@ -99,8 +100,69 @@ public sealed class FleetScenario : IScenario
         log($"  停止结果：成功 {stopped.Count(s => s.IsSuccess)}/{stopped.Count}");
 
         log(string.Empty);
-        log(ok >= 3 && bad >= 1
+        var fleetOk = ok >= 3 && bad >= 1;
+        log(fleetOk
             ? "✅ 3 台正常 + 1 台故障，故障未扩散 —— 这就是舰队级隔离"
-            : $"⚠️ 预期 3 台成功 / 1 台失败，实际 成功={ok} 失败={bad}，请把上面输出一起反馈");
+            : $"❌ 预期 3 台成功 / 1 台失败，实际 成功={ok} 失败={bad}");
+
+        // ── 5. 文件舰队：IotFleet.Open(path) + 相对 TagFilePath + LogCallback ──
+        log(string.Empty);
+        log("【5】文件舰队（临时 JSON：相对点表路径 + 日志回调）");
+        var fileFleetOk = await RunFileFleetAsync(log, ct);
+
+        log(string.Empty);
+        log(fleetOk && fileFleetOk
+            ? "✅ 舰队场景全部通过（内存舰队隔离 + 文件舰队/相对点表/日志回调）"
+            : "❌ 舰队场景未全部通过（见上面失败项）");
+    }
+
+    private static async Task<bool> RunFileFleetAsync(Action<string> log, CancellationToken ct)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "zl-fleet-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var previousLog = IotFleet.LogCallback;
+        var logCount = 0;
+
+        try
+        {
+            var tagsPath = Path.Combine(dir, "tags.json");
+            var devicesPath = Path.Combine(dir, "devices.json");
+            File.WriteAllText(tagsPath,
+                "[{\"Id\":\"TEMP\",\"Address\":\"D0\",\"DataTypeCode\":\"short\",\"TagType\":\"M\"}]");
+            File.WriteAllText(devicesPath,
+                "{\"fleet\":[{\"DeviceId\":\"FILE-01\",\"Protocol\":\"virtual\",\"ReadInterval\":100," +
+                "\"TagFilePath\":\"tags.json\"}]}");
+
+            IotFleet.LogCallback = _ => { Interlocked.Increment(ref logCount); };
+            using var fleet = IotFleet.Open(devicesPath);
+            var started = await fleet.StartAsync(ct);
+            var startOk = started.Count == 1 && started[0].IsSuccess;
+            var read = await fleet.ReadAsync<short>("FILE-01", "TEMP", ct);
+            var readOk = read.IsSuccess;
+            await fleet.StopAsync(ct);
+            var logs = Volatile.Read(ref logCount);
+
+            log($"  启动成功={startOk} 读取成功={readOk} 日志回调={logs} 次");
+            if (!startOk)
+                log("❌ 文件舰队启动失败：" + (started.Count > 0 ? started[0].Message : "无结果"));
+            else if (!readOk)
+                log("❌ 文件舰队读取失败（检查相对 TagFilePath）：" + read.Message);
+            else if (logs == 0)
+                log("❌ IotFleet.LogCallback 未触发");
+            else
+                log("✅ IotFleet.Open(path) + 相对 TagFilePath + LogCallback 全部通过");
+
+            return startOk && readOk && logs > 0;
+        }
+        catch (Exception ex)
+        {
+            log("❌ 文件舰队异常：" + ex.GetType().Name + ": " + ex.Message);
+            return false;
+        }
+        finally
+        {
+            IotFleet.LogCallback = previousLog;
+            try { Directory.Delete(dir, recursive: true); } catch { /* 临时目录清理失败不影响结果 */ }
+        }
     }
 }

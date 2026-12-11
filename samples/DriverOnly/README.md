@@ -487,7 +487,7 @@ new 驱动 → ConnectServer() → ReadXxx() / Write() → ConnectClose()
 
 ## 十、下一步
 
-- 想直接用完整采集引擎（自动重连/缓存/批量/事件） → [`../QuickStart`](../QuickStart)
+- 想直接用完整采集引擎（自动重连/缓存/批量/事件） → [GettingStarted](../GettingStarted)
 - 想看地址合并 300 → 6 → [`../BatchRead`](../BatchRead)
 - 想看字符串布局与编码 → [`STRING.md`](./STRING.md)
 - 想看 OPC UA 双向 → [`../OpcUaClient`](../OpcUaClient) / [`../OpcUaServer`](../OpcUaServer)

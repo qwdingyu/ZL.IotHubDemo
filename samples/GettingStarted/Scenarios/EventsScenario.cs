@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using ZL.IotAbstraction.Tag;
+using ZL.IotEngine.Notifications;
 using ZL.IotEngine.Orchestration;
 
 namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
@@ -42,6 +43,20 @@ public sealed class EventsScenario : IScenario
         {
             new() { Id = "COUNTER", Address = "D0", DataTypeCode = "short",
                     AccessMode = AccessMode.ReadWrite, Enable = true, ScanRate = 100 },
+        });
+
+        // ── 全局事件总线：同一 hub 也承载 Connection / TagChanges ───────────
+        // 必须先订阅再 Open。回调只做记账：PlcNotificationHub 会隔离回调异常并计入
+        // CallbackErrorCount，但"业务静默没执行"仍要避免 ⇒ 回调内部自行 try/catch。
+        // ⚠️ 实测：A 层 IotDevice.Open(virtual) 只发布 TagChanges；Connection 事件
+        //    取决于驱动/入口（旧 C 层 Connect 路径会发布），不能假设所有入口都发。
+        var hubGate = new object();
+        var hubChangeCount = 0;
+        using var hubSubscription = PlcNotificationHub.Instance.Subscribe(evt =>
+        {
+            if (!string.Equals(evt.DeviceId, "EVENT-DEMO", StringComparison.OrdinalIgnoreCase)) return;
+            if (evt.Kind != PlcRealtimeEventKind.TagChanges) return;
+            lock (hubGate) hubChangeCount += evt.Changes?.Count ?? 0;
         });
 
         using var device = IotDevice.Open(config);
@@ -105,6 +120,13 @@ public sealed class EventsScenario : IScenario
             log("✅ 写相同值不重复通知、写不同值才通知 —— 上位机不必再全量轮询");
             log($"   （本次：=100 共 {n100} 次，=200 共 {n200} 次）");
         }
+        int hubCount;
+        lock (hubGate) hubCount = hubChangeCount;
+        if (hubCount > 0)
+            log($"✅ 全局 PlcNotificationHub 也收到 {hubCount} 条 TagChanges（同一中枢还承载 Connection，是否发布取决于驱动/入口）");
+        else
+            log("❌ 全局 PlcNotificationHub 未收到 TagChanges（全局订阅未生效）");
+
         log("   门面 Dispose 时也会统一退订；显式 using 只是更早释放。");
     }
 }

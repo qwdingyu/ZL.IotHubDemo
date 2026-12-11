@@ -28,5 +28,5 @@ dotnet run --project samples/StringIO/StringIO.csproj -f net8.0
 
 ## 下一步
 
-按推荐顺序，下一步看 **[BadPointIsolation](../BadPointIsolation)**：
+按推荐顺序，下一步看 **[GettingStarted 场景 03](../GettingStarted/Scenarios/BadPointScenario.cs)**：
 一个坏点如何被自动隔离，不拖垮整块采集。

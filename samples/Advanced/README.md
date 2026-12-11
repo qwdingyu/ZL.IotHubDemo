@@ -1,7 +1,7 @@
 # Advanced · 从"能采集"到"能交付"（高级编排）
 
 这个示例把 `ZL.IotEngine.Orchestration` 里**现场最有价值、但最容易被忽略**的能力串起来。
-它不重复 QuickStart 的读写，而是回答：
+它不重复 GettingStarted 场景 01 的读写，而是回答：
 
 > **采集跑通之后，怎么把它做成一个能交付、能运维、能排障的系统？**
 
@@ -88,7 +88,7 @@ dotnet run --project samples/Advanced -f net8.0
 | **分级写队列** | `DevicePro.EnqueueSafetyWriteAsync` / `EnqueueNormalWriteAsync` / `GetQueueStatus` | 联锁/急停写绝对优先、普通写可去重（需自定义 `DevicePro` 子类并注入 `IPlcDevice`） |
 | **多步操作串行化** | `DeviceRoot.ExecuteWithDeviceLock(Async)` | 读-改-写这类不能被打断的复合操作 |
 | **批量计划明细** | `BuildPlan()` + `GetReadPlanSnapshot()` | 离线检查地址合并效果（见 `BatchRead`） |
-| **坏点隔离/恢复** | `QuarantineTags` | 单点坏不拖垮整块（见 `BadPointIsolation`） |
+| **坏点隔离/恢复** | `QuarantineTags` | 单点坏不拖垮整块（见 GettingStarted 场景 03） |
 | **实时事件通道** | `PlcNotificationHub.SubscribeChannel` / `Acknowledge` / `GetMetricsSnapshot` | 有背压/确认语义的高吞吐推送 |
 | **舰队级健康检查** | `PlcFleetManager` / `PlcHealthCheck` | 超大规模设备群的统一巡检 |
 
@@ -105,6 +105,6 @@ dotnet run --project samples/Advanced -f net8.0
 ## 下一步
 
 - 回到 [仓库首页](../../README.md) 按推荐顺序重看；
-- 想补基础 → [`QuickStart`](../QuickStart) / [`BatchRead`](../BatchRead)；
-- 想看多设备故障隔离 → [`MultiDevice`](../MultiDevice)；
+- 想补基础 → [GettingStarted](../GettingStarted) / [`BatchRead`](../BatchRead)；
+- 想看多设备故障隔离 → [GettingStarted 场景 05](../GettingStarted/Scenarios/FleetScenario.cs)；
 - 想看 OPC UA 两个方向 → [`OpcUaClient`](../OpcUaClient) / [`OpcUaServer`](../OpcUaServer)。

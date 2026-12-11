@@ -134,5 +134,5 @@ dotnet run --project samples/OpcUaClient -f net8.0 -- \
 ## 相关
 
 - 反向场景（仿真器/PLC 本身就是 OPC UA Server）→ [`../OpcUaClient`](../OpcUaClient)
-- 普通协议最小闭环 → [`../QuickStart`](../QuickStart)
+- 普通协议最小闭环 → [GettingStarted 场景 01](../GettingStarted/Scenarios/HelloScenario.cs)
 - Web/SCADA 网关（SignalR + REST）→ 见上方「REST 写入并回读校验」与三出口说明

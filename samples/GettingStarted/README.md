@@ -221,10 +221,13 @@ var read = device.Read<short>("COUNT");          // DeviceResult<short>，失败
 | 数组/连续段读写 | `Scenarios/ArrayScenario.cs` |
 | **接自己的真实 PLC** | 见下节「从虚拟切到真机」 |
 | 诊断快照、运行时增删设备 | `Scenarios/DiagnosticsScenario.cs` |
-| 多台设备统一启停、健康表 | `samples/MultiDevice` |
+| 多台设备统一启停、健康表 | `Scenarios/FleetScenario.cs`（含 JSON 文件舰队 / 相对 TagFilePath / LogCallback） |
 | 业务壳、运行时增删设备、诊断报告 | `samples/Advanced` |
 | 只装驱动不装引擎 | `samples/DriverOnly` |
 | OPC UA 客户端 / 服务端 | `samples/OpcUaClient` / `samples/OpcUaServer` |
+
+> 旧 `QuickStart` / `BadPointIsolation` / `Events` / `ArrayIO` / `MultiDevice` 已并入本工程；
+> 映射关系见[根 README](../../README.md#旧示例已并入-gettingstarted)。
 
 ---
 
@@ -237,7 +240,7 @@ var read = device.Read<short>("COUNT");          // DeviceResult<short>，失败
 $env:ZL_DEMO_PROTOCOL="siemens-s7"     # 或 modbus-tcp / melsec-mc / omron-fins-tcp …
 $env:ZL_DEMO_IP="192.168.0.10"
 $env:ZL_DEMO_PORT="102"                # S7=102, Modbus TCP=502, 三菱 MC=5000
-$env:ZL_DEMO_ADDRESS="DB1.DBW2"        # S7 例；Modbus 用 HR0；三菱用 D100
+$env:ZL_DEMO_ADDRESS="DB1.DBW2"        # S7 例；Modbus 用 0（原生偏移）；三菱用 D100
 $env:ZL_DEMO_TYPE="short"              # short / int / float / bool / string
 $env:ZL_DEMO_WRITE="1"                 # 可选：做写读回自检
 
