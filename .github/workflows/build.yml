@@ -244,3 +244,31 @@ jobs:
       - name: Dump simulator logs on failure
         if: failure()
         run: tail -50 /tmp/sim-*.log /tmp/opcua-server.log 2>/dev/null || true
+
+  # [2026-12-11] WinForm 宿主的编译验证（补 L-2 缺口）。
+  #   为什么必须单独跑 Windows：
+  #   · MainForm.cs 整体在 `#if WINDOWS_FORMS` 里，而 Linux job 只构 `net8.0`
+  #     ⇒ **WinForm 代码从未被 CI 编译过**（改坏了也没人发现）；
+  #   · `net8.0-windows` 需要 Windows 桌面 SDK，ubuntu 上构不了。
+  #   只 build + headless 跑（不开窗口）：01–09 是进程内虚拟 PLC，零外部依赖。
+  build-winforms:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      # 一次构建三个 TFM：net48（WinForm 主力客户群）、net8.0（无 GUI 的 CI 入口）、
+      # net8.0-windows（真正的 WinForm 宿主）。
+      - name: Build GettingStarted (net48 + net8.0 + net8.0-windows)
+        run: dotnet build samples/GettingStarted/GettingStarted.csproj -c Release --nologo
+
+      - name: Run headless on net8.0-windows (WinForm target, no window)
+        run: dotnet run --project samples/GettingStarted/GettingStarted.csproj -c Release -f net8.0-windows --no-build -- --headless
+
+      - name: Run headless on net48 (.NET Framework runtime)
+        run: dotnet run --project samples/GettingStarted/GettingStarted.csproj -c Release -f net48 --no-build -- --headless
+
