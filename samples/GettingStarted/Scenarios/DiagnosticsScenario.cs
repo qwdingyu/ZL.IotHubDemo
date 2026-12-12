@@ -23,7 +23,7 @@ namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 /// </summary>
 public sealed class DiagnosticsScenario : IScenario
 {
-    public string Title => "06 诊断与运维：失败有原因、上线可取证";
+    public string Title => "06 诊断与运维";
 
     public string Description => "可判别读 / 质量码 / 诊断快照 / 运行时增删设备。零外部依赖。";
 

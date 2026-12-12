@@ -23,7 +23,7 @@ namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 /// </summary>
 public sealed class FleetScenario : IScenario
 {
-    public string Title => "05 多设备舰队：一台坏不拖垮其余";
+    public string Title => "05 多设备舰队：故障隔离";
 
     public string Description => "4 台设备统一启动，其中 1 台故意失败；观察健康表定位 + 其余照常读写。零外部依赖。";
 

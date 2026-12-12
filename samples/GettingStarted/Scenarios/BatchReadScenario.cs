@@ -29,7 +29,7 @@ public sealed class BatchReadScenario : IScenario
     /// <summary>生成 300 个连续短整型点位（模拟一条产线的采集清单）。</summary>
     private const int TagCount = 300;
 
-    public string Title => "02 批量合并：300 点 → 几个块";
+    public string Title => "02 批量合并：300 点 → 3 块";
 
     public string Description => "离线可见的「为什么快」：相邻点位合并成读取块，请求数大幅下降（不连设备）。";
 

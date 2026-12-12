@@ -27,7 +27,7 @@ namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 /// </summary>
 public sealed class EventsScenario : IScenario
 {
-    public string Title => "07 变化上报：只在值变了才通知";
+    public string Title => "07 变化上报：值变才通知";
 
     public string Description => "用 Watch 订阅点位变化，避免上位机全量轮询。零外部依赖。";
 

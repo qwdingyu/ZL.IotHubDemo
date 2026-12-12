@@ -18,7 +18,7 @@ namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 /// </summary>
 public sealed class ProbeScenario : IScenario
 {
-    public string Title => "10 进场前自检：离线校验 + 活体探测";
+    public string Title => "10 进场前自检";
 
     public string Description => "IotProbe 先离线校验点表，再连接逐点读取；默认只读，输出可取证报告。零外部依赖。";
 

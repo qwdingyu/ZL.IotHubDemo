@@ -21,7 +21,7 @@ namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 /// </summary>
 public sealed class ConfigFileScenario : IScenario
 {
-    public string Title => "04 配置文件装载：不改代码换设备";
+    public string Title => "04 配置文件：改配置不改代码";
 
     public string Description => "用 XML 文件描述设备 + 点表，代码只写 IotDevice.Open(path)。零外部依赖。";
 

@@ -30,6 +30,8 @@ internal sealed partial class MainForm : Form
 {
     private IotDevice _sandbox;
     private CancellationTokenSource _cts;
+    private readonly SemaphoreSlim _scenarioGate = new(1, 1);
+    private bool _closing;
 
     public MainForm()
     {
@@ -37,7 +39,7 @@ internal sealed partial class MainForm : Form
         InitializeComponent();
 
         // 关窗时先取消正在跑的场景；Disposed 再兜底（幂等）。
-        FormClosing += (_, __) => CancelRunningScenario();
+        FormClosing += (_, __) => { _closing = true; CancelRunningScenario(); };
         Disposed += (_, __) => { CancelRunningScenario(); DisposeSandbox(); };
     }
 
@@ -146,47 +148,45 @@ internal sealed partial class MainForm : Form
 
     private async Task RunScenarioAsync(IScenario scenario)
     {
-        // 同一时间只允许一个场景在跑：避免两次点击的输出交错。
-        //
-        // ⚠️ 取消/释放的顺序有讲究（实测确认过，但这里仍然写"安全序"）：
-        //   · 先 Cancel：让正在 await 的场景尽快抛 OperationCanceledException；
-        //   · **不立即 Dispose**：旧场景可能仍在 `Task.Delay(ct)` 里持有该 token。
-        //     实测 .NET 的 CTS 在 Cancel→Dispose 紧邻时仍返回 canceled（300/300 轮），
-        //     但"依赖实现细节"不是好设计 ⇒ 延后到本方法末尾再释放上一轮的 CTS。
+        // 先取消旧场景，再等它真正退出；等待发生在 UI 线程的 await 中，窗口仍可响应。
         var previous = _cts;
         previous?.Cancel();
 
-        _cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-        var token = _cts.Token;
-
-        AppendLine(string.Empty);
-        AppendLine(new string('═', 68));
-        AppendLine(scenario.Title);
-        AppendLine(new string('═', 68));
-
+        await _scenarioGate.WaitAsync().ConfigureAwait(true);
         try
         {
-            // ⚠️ 场景整体放线程池执行，原因有两条：
-            //   ① 3.0.0 的 ZL.License 首次取指纹是 WMI 的 sync-over-async，UI 线程上会死锁；
-            //   ② 场景里有同步 PLC 读写（真实设备可能秒级超时），放 UI 线程会卡住窗口。
-            //   日志回调用 AppendLine 编排回 UI 线程；场景本身不碰任何控件。
-            await Task.Run(() => scenario.RunAsync(AppendLine, token)).ConfigureAwait(true);
-        }
-        catch (OperationCanceledException)
-        {
-            AppendLine("⚠️ 已取消（可能是又点了别的场景，或超时 2 分钟）。");
-        }
-        catch (Exception ex)
-        {
-            // 不吞异常：把类型和消息显示给客户，同时保留堆栈供反馈。
-            AppendLine($"❌ 场景抛出异常：{ex.GetType().Name}: {ex.Message}");
-            AppendLine(ex.StackTrace ?? string.Empty);
+            if (_closing || IsDisposed)
+                return;
+
+            // 旧场景已退出，可以安全释放它的 CTS；新场景使用独立 token。
+            previous?.Dispose();
+            _cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            var token = _cts.Token;
+
+            AppendLine(string.Empty);
+            AppendLine(new string('═', 68));
+            AppendLine(scenario.Title);
+            AppendLine(new string('═', 68));
+
+            try
+            {
+                // 场景整体放线程池执行：避免同步 PLC IO/旧版 License 指纹阻塞 UI。
+                await Task.Run(() => scenario.RunAsync(AppendLine, token)).ConfigureAwait(true);
+            }
+            catch (OperationCanceledException)
+            {
+                AppendLine("⚠️ 已取消（可能是又点了别的场景，或超时 2 分钟）。");
+            }
+            catch (Exception ex)
+            {
+                // 不吞异常：把类型和消息显示给客户，同时保留堆栈供反馈。
+                AppendLine($"❌ 场景抛出异常：{ex.GetType().Name}: {ex.Message}");
+                AppendLine(ex.StackTrace ?? string.Empty);
+            }
         }
         finally
         {
-            // 此时旧场景（若有）已因 Cancel 而退出，可以安全释放上一轮的 CTS。
-            // 本轮 CTS 保留在字段上，供下一次点击 Cancel。
-            previous?.Dispose();
+            _scenarioGate.Release();
         }
     }
 

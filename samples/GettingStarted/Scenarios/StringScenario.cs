@@ -28,7 +28,7 @@ namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 /// </summary>
 public sealed class StringScenario : IScenario
 {
-    public string Title => "08 字符串与编码：为什么读出来是乱码";
+    public string Title => "08 字符串与编码";
 
     public string Description => "显式编码 / 字符数≠字节数 / 部分协议带 2 字节头。零外部依赖。";
 

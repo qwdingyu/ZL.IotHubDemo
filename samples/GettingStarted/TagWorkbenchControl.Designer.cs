@@ -27,6 +27,7 @@ namespace ZL.IotHub.Sample.GettingStarted
         private Button _writeButton;
         private CheckBox _autoRefresh;
         private Label _statusLabel;
+        private ToolTip _statusTip;
         private System.Windows.Forms.Timer _timer;
 
         protected override void Dispose(bool disposing)
@@ -60,6 +61,7 @@ namespace ZL.IotHub.Sample.GettingStarted
             this._writeButton = new Button();
             this._autoRefresh = new CheckBox();
             this._statusLabel = new Label();
+            this._statusTip = new ToolTip(this.components);
             this._timer = new System.Windows.Forms.Timer(this.components);
             this._headerLayout.SuspendLayout();
             ((ISupportInitialize)(this._grid)).BeginInit();
@@ -254,6 +256,12 @@ namespace ZL.IotHub.Sample.GettingStarted
             this._statusLabel.Margin = new Padding(2, 0, 2, 0);
             this._statusLabel.Text = "选中一行，填值后点「写入并读回」；只读点位会禁用写入。";
             this._statusLabel.TextAlign = ContentAlignment.MiddleLeft;
+            //
+            // _statusTip
+            //
+            this._statusTip.AutoPopDelay = 20000;
+            this._statusTip.InitialDelay = 400;
+            this._statusTip.ReshowDelay = 100;
             //
             // _timer
             //

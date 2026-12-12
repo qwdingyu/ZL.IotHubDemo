@@ -27,7 +27,7 @@ namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 /// </summary>
 public sealed class BadPointScenario : IScenario
 {
-    public string Title => "03 坏点隔离：一个点坏不拖垮整块";
+    public string Title => "03 坏点隔离：好点照常";
 
     public string Description => "注入一个必定读失败的地址，观察引擎把它隔离后其余点位继续正常采集。零外部依赖。";
 

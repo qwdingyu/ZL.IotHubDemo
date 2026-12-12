@@ -253,6 +253,8 @@ public partial class TagWorkbenchControl : UserControl
     {
         if (_disposed) return;
         _statusLabel.Text = text ?? string.Empty;
+        // 单行状态栏会省略长错误；悬停显示全文，避免"看不到下一步"。
+        _statusTip.SetToolTip(_statusLabel, text ?? string.Empty);
         _statusLabel.ForeColor = status switch
         {
             WorkbenchStatus.Success => Color.SeaGreen,

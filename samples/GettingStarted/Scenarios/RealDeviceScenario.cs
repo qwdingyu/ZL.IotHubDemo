@@ -42,7 +42,7 @@ namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 /// </summary>
 public sealed class RealDeviceScenario : IScenario
 {
-    public string Title => "11 接真实设备：改环境变量即可";
+    public string Title => "11 接真实设备";
 
     public string Description => "用环境变量配置真机（协议/IP/端口/地址），不改代码。未配置时只打印引导。";
 

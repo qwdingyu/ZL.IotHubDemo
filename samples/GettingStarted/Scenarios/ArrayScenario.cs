@@ -30,7 +30,7 @@ namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 /// </summary>
 public sealed class ArrayScenario : IScenario
 {
-    public string Title => "09 数组读写：一段连续值一次拿回";
+    public string Title => "09 数组与区域读写";
 
     public string Description => "真实执行 short[] 类型化写/读与 4 字节分片区域往返；Length 是字节数。零外部依赖。";
 
