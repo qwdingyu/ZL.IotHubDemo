@@ -31,6 +31,7 @@ internal static class ScenarioCatalog
         new RealDeviceScenario(),
         new Dlt645Scenario(),
         new BacnetScenario(),
+        new ModbusScenario(),
     };
 }
 

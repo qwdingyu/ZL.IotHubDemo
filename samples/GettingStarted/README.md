@@ -116,9 +116,21 @@ Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headl
 要点：REAL 的大端、对象/属性编码都在驱动里 —— 业务代码只有 float / byte；
       这与场景 12 不同：DL/T645 的值是 BCD 且小数位随 DI 变化，驱动只给原始字节。
 ✅ BACnet 对象写读回一致；楼控与 PLC 使用同一套 IotDevice 门面。
+
+14 Modbus 实战：五个常见坑（需 TCP 31502 仿真器）
+[1] 最危险的坑：地址前缀被静默剥掉，读成功但值不对
+    999    → 区= 偏移=999 驱动地址=999 预期FC=3
+    W999   → 区=W 偏移=999 驱动地址=999 预期FC=3
+      它不会报错，只会读到别的点位 —— 跨品牌复制点表时前缀必须清掉。
+[2] 40001 / 0 / HR0 三个写法都指向同一个寄存器
+[3] 32 位值的字序：默认 ABCD（寄存器 30 = 0x422A，31 = 0x0000）
+[4] 越界地址：Kind=DeviceRejected  Owner=Device  Tag=Modbus.Exception
+    Message=Modbus 异常码: 2（非法数据地址）
+[5] 站号写错：已连接=True 但读取失败，异常码 11（网关目标设备响应失败）
+✅ Modbus 五个坑全部实测复现；全部走 IotDevice.Open，换品牌只改配置。
 ```
 
-### 十三个场景各回答什么问题（01–10 零依赖，11 真机引导，12–13 需仿真器）
+### 十四个场景各回答什么问题（01–10 零依赖，11 真机引导，12–14 需仿真器）
 
 | # | 场景 | 回答 |
 |---|---|---|
@@ -135,6 +147,7 @@ Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headl
 | 11 | 接真实设备 | 从虚拟切到真机要改什么（环境变量配置，不改代码） |
 | 12 | 电表计量 | DL/T645 的 BCD / DI / 小数位怎么变成电压、电流、功率、电能 |
 | 13 | 楼控 BACnet | 楼控对象属性怎么用同一套 `IotDevice` 门面读写 |
+| 14 | Modbus 实战 | 地址前缀/40001/字序/异常码/站号这五个坑怎么一次避开 |
 
 ---
 
@@ -249,36 +262,39 @@ var read = device.Read<short>("COUNT");          // DeviceResult<short>，失败
 
 ---
 
-## 行业协议（12–13，需仿真器）
+## 行业协议与 Modbus（12–14，需仿真器）
 
-这两个场景展示的不是“协议名清单”，而是两类客户真正关心的数据语义：
-DL/T645 的 **BCD + DI 小数位**，以及 BACnet 的 **对象属性 + 实时值**。
-它们仍走 `IotDevice.Open`，没有第二套门面；区别只在**值的类型**：
+这三个场景展示的不是“协议名清单”，而是客户真正会遇到的问题。
+它们全部走 `IotDevice.Open`，没有第二套门面；区别只在**值的类型和要知道的常识**：
 
-| | 场景 12（DL/T645 电表） | 场景 13（BACnet 楼控） |
-|---|---|---|
-| 点表 `DataTypeCode` | `byte[]`（驱动只给原始字节） | `float` / `byte`（驱动做编解码） |
-| 业务代码要做的 | 查 DI 表拿小数位，`MeterBcd` 转工程值 | 无：直接读写 `float` / `byte` |
-| 为什么 | 每个 DI 的小数位与符号规则不同 | REAL 大端、对象/属性编号都被驱动封装 |
+| | 12 DL/T645 电表 | 13 BACnet 楼控 | 14 Modbus |
+|---|---|---|---|
+| 点表 `DataTypeCode` | `byte[]`（驱动只给原始字节） | `float` / `byte` | `short` / `float` / `bool` |
+| 业务代码要做的 | 查 DI 表拿小数位，`MeterBcd` 转工程值 | 无：直接读写 | 无：注意地址写法与字序 |
+| 为什么 | 每个 DI 的小数位与符号规则不同 | 对象/属性编号被驱动封装 | Modbus 规范没定义 32 位字序 |
 
 先在一个终端启动仿真器并保持运行（`plcsim` 未安装时先执行 `dotnet tool install -g PlcSimulator.Cli`）：
 
 ```bash
-plcsim --protocols dlt645,bacnet --ports dlt645=2010,bacnet=47808 --headless --stay-alive --auto-start
+plcsim --protocols dlt645,bacnet,modbus-tcp        --ports dlt645=2010,bacnet=47808,modbus=31502        --headless --stay-alive --auto-start
 ```
 
-再在另一个终端显式运行（无过滤器的 `--headless` 不会运行 12–13）：
+再在另一个终端显式运行（无过滤器的 `--headless` 不会运行 12–14）：
 
 ```bash
 dotnet run --project samples/GettingStarted -f net8.0 -- --headless 12
 dotnet run --project samples/GettingStarted -f net8.0 -- --headless 13
+dotnet run --project samples/GettingStarted -f net8.0 -- --headless 14
 ```
 
 边界：12 是**只读**场景（驱动与仿真器的电表写帧格式不同，不能用仿真器写成功证明真机可写）；
-13 只访问 `127.0.0.1:47808` 的本地仿真器。CJT188 / DLMS / M-Bus / IEC104 / DNP3 / KNX / DALI
+13 与 14 只访问本机仿真器（UDP 47808 / TCP 31502）。
+
+> 场景 14 的五个坑按“最贵的先讲”排序，第 1 个尤其重要：`W999` 这类品牌前缀在标准
+> `modbus-tcp` 下**不会报错**，只会把前缀剥掉、安静地读到寄存器 999 —— 现场表现为“值不对但没故障”。CJT188 / DLMS / M-Bus / IEC104 / DNP3 / KNX / DALI
 已有产品驱动，本仓暂未提供对应场景，**不要把它们当成已验证示例**。
 
-> 这两个场景的点位都配了 `ScanRate = 1000`：工作台读的是**后台采集缓存**，
+> 这三个场景的点位都配了 `ScanRate = 1000`：工作台读的是**后台采集缓存**，
 > 首轮采集在**一个 ScanRate 之后**才进缓存（实测 1000ms 点在 1.1s、60000ms 点在 60.06s 才有值）。
 
 ---

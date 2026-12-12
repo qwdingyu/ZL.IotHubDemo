@@ -19,8 +19,8 @@ dotnet run --project samples/GettingStarted -f net8.0-windows
 老工控机（无 .NET 8 桌面运行时）把 `-f net8.0-windows` 换成 `-f net48`；
 Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headless`。
 
-- **左侧 4 个选项卡、13 个场景**，右侧**上交互、下日志**；
-- **01–10 零外部依赖**（进程内 VirtualPlc，不用 PLC/仿真器），11 演示从虚拟切真机，12–13 需外部仿真器；
+- **左侧 4 个选项卡、14 个场景**，右侧**上交互、下日志**；
+- **01–10 零外部依赖**（进程内 VirtualPlc，不用 PLC/仿真器），11 演示从虚拟切真机，12–14 需外部仿真器；
 - 上方**点表工作台**可看值/质量/时间、写入并自动读回比对，也可打开真实 XML/JSON 配置；
 - 已适配高 DPI（net48 / net8 在 125% 下窗口几何一致）；`MainForm` / `TagWorkbenchControl` 均为标准 `Designer.cs`，设计器可直接打开。
 
@@ -28,14 +28,13 @@ Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headl
 
 ---
 
-## 八个工程，各司其职
+## 七个工程，各司其职
 
 | 工程 | 适合谁 | 核心价值 |
 |---|---|---|
-| **[GettingStarted](./samples/GettingStarted)** ⭐ | 第一次接触类库的客户 | 一个窗口跑完 hello / 批量 / 坏点 / 配置 / 舰队 / 诊断 / 事件 / 字符串 / 数组 / 进场前自检 / 真机 / 电表计量 / BACnet 楼控；附可复用点表工作台 |
+| **[GettingStarted](./samples/GettingStarted)** ⭐ | 第一次接触类库的客户 | 一个窗口跑完 hello / 批量 / 坏点 / 配置 / 舰队 / 诊断 / 事件 / 字符串 / 数组 / 进场前自检 / 真机 / 电表计量 / BACnet 楼控 / Modbus 实战；附可复用点表工作台 |
 | **[StringIO](./samples/StringIO)** | 被中文/编码/S7 STRING 折磨过的现场 | 真实 S7 STRING 写读、容量、2 字节头、GBK/UTF-8 跨 TFM 差异 |
 | **[BatchRead](./samples/BatchRead)** | 做性能调优/验收的集成商 | `--live` 连接后重规划、`--record-bytes`、`--max-block-size`，附 5000×30 字节实测表 |
-| **[Modbus](./samples/Modbus)** | Modbus 现场 | 线圈/寄存器同址不同区、站号、寻址模式、地址写法 |
 | **[Advanced](./samples/Advanced)** | 交付/运维阶段 | 业务壳 `GetDeviceRoot<T>`、`TryRead`、`DataCollected`、`Overrun`、`TryStart`（分级写队列等进阶 API 见样本 README） |
 | **[DriverOnly](./samples/DriverOnly)** | 已有自己的调度/存储/重连框架 | 只装 `ZL.IotDriver`，直接 `new` 驱动读写 S7/Modbus/Omron/三菱；含数组/字节块/5000 工位白皮书示例 |
 | **[OpcUaClient](./samples/OpcUaClient)** | PLC 本身就是 OPC UA Server | 按 NodeId 采集/写入；与 S7/Modbus 同一个 `IotDevice` 门面 |
@@ -60,7 +59,7 @@ Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headl
 | 接自己的真实 PLC | GettingStarted `11` + README「从虚拟切到真机」 |
 | 电表计量（DL/T645：BCD / DI / 小数位） | GettingStarted `12`（需 TCP 2010 仿真器，只读） |
 | 楼控 BACnet/IP（对象属性读写） | GettingStarted `13`（需 UDP 47808 仿真器） |
-| Modbus 地址/站号/双区 | [Modbus](./samples/Modbus) |
+| Modbus 地址/站号/字序/异常码 | GettingStarted `14`（需 TCP 31502 仿真器） |
 | 业务壳/Overrun/启动门禁 | [Advanced](./samples/Advanced) |
 | 只装驱动，不装引擎 | [DriverOnly](./samples/DriverOnly) |
 | OPC UA 两个方向 | [OpcUaClient](./samples/OpcUaClient) / [OpcUaServer](./samples/OpcUaServer) |
@@ -74,6 +73,7 @@ Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headl
 | Events | `07 变化上报`（Watch 去重 + 全局 hub） |
 | ArrayIO | `09 数组读写`（类型化数组 + 区域分片） |
 | MultiDevice | `05 多设备舰队`（内存 + JSON 文件舰队/相对点表/日志回调） |
+| Modbus | `14 Modbus 实战`（地址写法/40001/字序/异常码/站号，改走 `IotDevice.Open`） |
 
 ---
 

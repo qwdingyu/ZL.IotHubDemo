@@ -22,7 +22,7 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Build all 8 samples (net8.0 + net48)
+      - name: Build all 7 samples (net8.0 + net48)
         run: |
           set -e
           # 7 个非 GettingStarted 工程：Linux 可构建全部 TFM（含 net48 编译验证）
@@ -97,7 +97,7 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Build all 8 samples
+      - name: Build all 7 samples
         run: |
           set -e
           for proj in samples/*/*.csproj; do
@@ -144,7 +144,7 @@ jobs:
           [ "$n" -ge 8 ] || { echo "::error::simulators not ready: $n/8"; tail -30 /tmp/sim-*.log; exit 1; }
           echo "✅ 8 simulators ready"
 
-      - name: Run GettingStarted industry scenarios (DLT645 / BACnet)
+      - name: Run GettingStarted industry scenarios (DLT645 / BACnet / Modbus)
         run: |
           set -e
           out=$(dotnet run --project samples/GettingStarted/GettingStarted.csproj -f net8.0 -c Release --no-build -- --headless 12)
@@ -155,6 +155,11 @@ jobs:
           echo "$out"
           echo "$out" | grep -q "BACnet 对象写读回一致" || { echo "::error::BACnet scenario failed"; exit 1; }
           echo "$out" | grep -q "读回：21.5" || { echo "::error::BACnet typed read/write mismatch"; exit 1; }
+          out=$(dotnet run --project samples/GettingStarted/GettingStarted.csproj -f net8.0 -c Release --no-build -- --headless 14)
+          echo "$out"
+          echo "$out" | grep -q "Modbus 五个坑全部实测复现" || { echo "::error::Modbus scenario failed"; exit 1; }
+          echo "$out" | grep -q "异常码: 2" || { echo "::error::Modbus exception classification missing"; exit 1; }
+          echo "$out" | grep -q "寄存器 30 = 0x422A" || { echo "::error::Modbus word order (ABCD) not verified"; exit 1; }
 
       - name: Run StringIO (real S7 STRING)
         run: |
@@ -170,13 +175,6 @@ jobs:
           echo "$out"
           echo "$out" | grep -q "合并后块数" || { echo "::error::BatchRead produced no blocks"; exit 1; }
           echo "$out" | grep -q "连接后重新规划" || { echo "::error::BatchRead live replan missing"; exit 1; }
-
-      - name: Run Modbus (coil/register dual-area)
-        run: |
-          set -e
-          out=$(dotnet run --project samples/Modbus -f net8.0 -c Release --no-build)
-          echo "$out"
-          echo "$out" | grep -q "接入正常" || { echo "::error::Modbus sample failed"; exit 1; }
 
       - name: Run Advanced (business shell / diagnostics / runtime add-remove)
         run: |
