@@ -1,0 +1,12 @@
+name: Probe workflow self-check
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  valid-config:
+    uses: ./.github/workflows/probe-offline.yml
+    with:
+      config: samples/ProbeOffline/device.xml
+      upload-report: false

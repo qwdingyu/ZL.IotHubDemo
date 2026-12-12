@@ -11,7 +11,12 @@ dotnet run --project samples/GettingStarted -f net8.0-windows
 ```
 
 老工控机（无 .NET 8 桌面运行时）把 `-f net8.0-windows` 换成 `-f net48`；
-Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headless`。
+Linux / CI 先构建再运行：
+
+```bash
+dotnet build samples/GettingStarted/GettingStarted.csproj -f net8.0 -p:EnableWindowsTargeting=true
+dotnet run --project samples/GettingStarted -f net8.0 --no-build -- --headless
+```
 
 > **第一次来：先点左侧 `01 Hello`，再到右上交互区选 `COUNT`、改个值、点「写入并读回」。**
 
@@ -241,7 +246,7 @@ $env:ZL_DEMO_WRITE="1"                 # 可选：做写读回自检
 # 字符串额外：ZL_DEMO_LENGTH（字节，默认 32）/ ZL_DEMO_ENCODING（默认 UTF-8）
 #              ZL_DEMO_STRING_KIND（默认 Raw；S7 用 S7String）
 
-dotnet run -f net8.0-windows -- --headless 11
+dotnet run --project samples/GettingStarted -f net8.0-windows -- --headless 11
 ```
 
 连不上时 **不要猜**——看 `LastError`，它会给出端点、协议和该查的三件事。

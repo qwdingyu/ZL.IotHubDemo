@@ -15,7 +15,12 @@ dotnet run --project samples/GettingStarted -f net8.0-windows
 ```
 
 老工控机（无 .NET 8 桌面运行时）把 `-f net8.0-windows` 换成 `-f net48`；
-Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headless`。
+Linux / CI 先构建再运行：
+
+```bash
+dotnet build samples/GettingStarted/GettingStarted.csproj -f net8.0 -p:EnableWindowsTargeting=true
+dotnet run --project samples/GettingStarted -f net8.0 --no-build -- --headless
+```
 
 - **左侧 11 个场景按钮**，右侧**上交互、下日志**；
 - **01–10 零外部依赖**（进程内 VirtualPlc，不用 PLC/仿真器），11 演示从虚拟切真机；
@@ -87,6 +92,38 @@ var r = dev.Read<short>("COUNT");
 if (r.IsSuccess) Console.WriteLine(r.Content);
 else            Console.WriteLine($"{r.Kind}: {r.Message}");
 ```
+
+---
+
+## CI 离线点表校验
+
+本仓提供可复用的 GitHub Actions workflow，调用已发布的 `ZL.IotHub.Tools.Probe 3.1.0` 做离线校验：
+
+- 不连接 PLC、不写设备、不需要 secret；
+- 校验失败默认让调用方 CI 失败；
+- 可选上传 Markdown/JSON 报告；
+- 仅接受仓库内相对路径，拒绝绝对路径、`..` 和反斜杠。
+
+在调用仓的 `.github/workflows/` 中放入：
+
+```yaml
+name: Validate device configuration
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    uses: qwdingyu/ZL.IotHubDemo/.github/workflows/probe-offline.yml@main
+    with:
+      config: configs/device.xml
+      upload-report: true
+      artifact-name: probe-report
+```
+
+完整示例见 [`samples/ProbeOffline/caller.yml`](./samples/ProbeOffline/caller.yml)。
+报告默认脱敏，但 `--redact` 不处理 TagId、Address、DeviceId；对外 artifact 前仍需确认点表可以分享。
 
 ---
 

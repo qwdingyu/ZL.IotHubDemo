@@ -1,0 +1,93 @@
+name: Probe offline validation
+
+on:
+  workflow_call:
+    inputs:
+      config:
+        description: Repository-relative XML/JSON device configuration path.
+        required: true
+        type: string
+      probe-version:
+        description: Published ZL.IotHub.Tools.Probe package version.
+        required: false
+        default: "3.1.0"
+        type: string
+      upload-report:
+        description: Upload Markdown/JSON reports as a workflow artifact.
+        required: false
+        default: false
+        type: boolean
+      artifact-name:
+        description: Artifact name when upload-report is enabled.
+        required: false
+        default: probe-report
+        type: string
+      fail-on-error:
+        description: Fail the caller workflow when offline validation fails.
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout caller repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+
+      - name: Validate config path
+        shell: bash
+        env:
+          CONFIG_PATH: ${{ inputs.config }}
+        run: |
+          case "$CONFIG_PATH" in
+            ""|/*|*..*|*\\\*)
+              echo "::error::config must be a repository-relative file path without '..' or backslashes"
+              exit 2
+              ;;
+          esac
+          if [[ "$CONFIG_PATH" == *$'\n'* || "$CONFIG_PATH" == *$'\r'* ]]; then
+            echo "::error::config must not contain line breaks"
+            exit 2
+          fi
+          if [ ! -f "$CONFIG_PATH" ]; then
+            echo "::error::config file not found: $CONFIG_PATH"
+            exit 2
+          fi
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install Probe
+        shell: bash
+        env:
+          PROBE_VERSION: ${{ inputs.probe-version }}
+        run: |
+          dotnet tool install --global ZL.IotHub.Tools.Probe --version "$PROBE_VERSION"
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      - name: Run offline probe
+        shell: bash
+        continue-on-error: ${{ inputs.fail-on-error == false }}
+        env:
+          CONFIG_PATH: ${{ inputs.config }}
+        run: |
+          mkdir -p probe-report
+          zl-iot-probe --config "$CONFIG_PATH" --no-live --redact \
+            --out probe-report/report.md --json probe-report/report.json
+
+      - name: Upload report
+        if: ${{ always() && inputs.upload-report }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: probe-report/
+          if-no-files-found: error
+          retention-days: 7

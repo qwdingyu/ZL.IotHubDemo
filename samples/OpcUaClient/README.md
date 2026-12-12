@@ -78,9 +78,9 @@ dotnet run --project samples/OpcUaClient -f net8.0 -- \
 节点规则与 Server 启动日志一致：`ns=2;s=tag.<设备>.<点位>`。
 （点位的**打印顺序**按点表装载顺序，可能与上面不同；值以实际为准。）
 
-> OPC UA Server 示例的地址空间目前是**只读**的（写入走 REST `batch-write`），
-> 所以 `opcua-server.xml` 里的 Setpoint 没有 `AccessMode=ReadWrite`，
-> 客户端不会尝试 OPC UA 写入。
+> 本客户端示例刻意只读，不演示 OPC UA 写入。`OpcUaServer` 在 3.1.0 下支持写入，
+> 但仅限点表显式 `AccessMode="ReadWrite"` 的节点，且受 Server 侧 `OpcUa.EnableWrite` 控制。
+> 需要写验证时请使用 `OpcUaServer` 示例及其安全边界说明。
 
 ## 配置
 

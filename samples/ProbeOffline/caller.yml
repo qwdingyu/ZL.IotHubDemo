@@ -1,0 +1,13 @@
+name: Validate device configuration
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    uses: qwdingyu/ZL.IotHubDemo/.github/workflows/probe-offline.yml@main
+    with:
+      config: samples/ProbeOffline/device.xml
+      upload-report: true
+      artifact-name: probe-offline-report

@@ -7,8 +7,8 @@
 ## 跑
 
 ```bash
-dotnet tool install -g PlcSimulator.Cli     # 一次性
-plcsim --protocols modbus-tcp --ports modbus=31502 --headless --auto-start   # 另开一个窗口
+dotnet tool install -g PlcSimulator.Cli --version 2.2.15     # 一次性
+plcsim --protocols modbus-tcp --ports modbus=31502 --headless --stay-alive --auto-start   # 另开一个窗口
 cd samples/Modbus && dotnet run -f net8.0
 ```
 

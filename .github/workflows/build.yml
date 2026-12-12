@@ -51,8 +51,10 @@ jobs:
       - name: Run GettingStarted (zero external process, must pass)
         run: |
           set -e
-          out=$(dotnet run --project samples/GettingStarted/GettingStarted.csproj -f net8.0 -c Release --no-build)
+          rc=0
+          out=$(dotnet run --project samples/GettingStarted/GettingStarted.csproj -f net8.0 -c Release --no-build 2>&1) || rc=$?
           echo "$out"
+          [ "$rc" -eq 0 ] || exit "$rc"
           echo "$out" | grep -q "全部 11 个场景执行完毕，无异常" || { echo "::error::GettingStarted scenarios failed"; exit 1; }
           echo "$out" | grep -q "写入 12345 → 读回 12345" || { echo "::error::Hello scenario did not verify write/read"; exit 1; }
           echo "$out" | grep -q "请求数减少" || { echo "::error::Batch merge scenario produced no plan"; exit 1; }
@@ -147,30 +149,38 @@ jobs:
       - name: Run StringIO (real S7 STRING)
         run: |
           set -e
-          out=$(dotnet run --project samples/StringIO -f net8.0 -c Release --no-build)
+          rc=0
+          out=$(dotnet run --project samples/StringIO -f net8.0 -c Release --no-build 2>&1) || rc=$?
           echo "$out"
+          [ "$rc" -eq 0 ] || exit "$rc"
           echo "$out" | grep -q "字符串写入 = 回读" || { echo "::error::StringIO failed"; exit 1; }
 
       - name: Run BatchRead live (connect + replan + write/read)
         run: |
           set -e
-          out=$(dotnet run --project samples/BatchRead -f net8.0 -c Release --no-build -- --live)
+          rc=0
+          out=$(dotnet run --project samples/BatchRead -f net8.0 -c Release --no-build -- --live 2>&1) || rc=$?
           echo "$out"
+          [ "$rc" -eq 0 ] || exit "$rc"
           echo "$out" | grep -q "合并后块数" || { echo "::error::BatchRead produced no blocks"; exit 1; }
           echo "$out" | grep -q "连接后重新规划" || { echo "::error::BatchRead live replan missing"; exit 1; }
 
       - name: Run Modbus (coil/register dual-area)
         run: |
           set -e
-          out=$(dotnet run --project samples/Modbus -f net8.0 -c Release --no-build)
+          rc=0
+          out=$(dotnet run --project samples/Modbus -f net8.0 -c Release --no-build 2>&1) || rc=$?
           echo "$out"
+          [ "$rc" -eq 0 ] || exit "$rc"
           echo "$out" | grep -q "接入正常" || { echo "::error::Modbus sample failed"; exit 1; }
 
       - name: Run Advanced (business shell / diagnostics / runtime add-remove)
         run: |
           set -e
-          out=$(dotnet run --project samples/Advanced -f net8.0 -c Release --no-build)
+          rc=0
+          out=$(dotnet run --project samples/Advanced -f net8.0 -c Release --no-build 2>&1) || rc=$?
           echo "$out"
+          [ "$rc" -eq 0 ] || exit "$rc"
           echo "$out" | grep -q "全部跑通" || { echo "::error::Advanced sample failed"; exit 1; }
 
       - name: Run DriverOnly (S7 / Modbus / Omron / Melsec)
@@ -178,16 +188,20 @@ jobs:
           set -e
           for spec in 's7:siemens-s7:31002:S7' 'modbus:modbus-tcp:31502:Modbus' 'omron:fins-tcp:9600:Omron' 'melsec:melsec-mc:32000:Melsec'; do
             IFS=: read -r sample proto port label <<< "$spec"
-            out=$(dotnet run --project samples/DriverOnly -f net8.0 -c Release --no-build -- --protocol "$sample")
+            rc=0
+            out=$(dotnet run --project samples/DriverOnly -f net8.0 -c Release --no-build -- --protocol "$sample" 2>&1) || rc=$?
             echo "$out"
+            [ "$rc" -eq 0 ] || exit "$rc"
             echo "$out" | grep -q "$label 读/写/回读一致" || { echo "::error::DriverOnly $label failed"; exit 1; }
           done
 
       - name: Run OpcUaClient (simulator read/write/readback)
         run: |
           set -e
-          out=$(dotnet run --project samples/OpcUaClient -f net8.0 -c Release --no-build)
+          rc=0
+          out=$(dotnet run --project samples/OpcUaClient -f net8.0 -c Release --no-build 2>&1) || rc=$?
           echo "$out"
+          [ "$rc" -eq 0 ] || exit "$rc"
           echo "$out" | grep -q "OPC UA 读/写链路验证通过" || { echo "::error::OpcUaClient failed"; exit 1; }
 
       - name: Run OpcUaServer + OpcUaClient (S7 -> OPC UA / REST verify)
@@ -207,8 +221,10 @@ jobs:
             -d '{"writes":[{"tagId":"Setpoint","value":66.5}]}')
           echo "$write_out"
           echo "$write_out" | grep -q '"match":true' || { echo "::error::OpcUaServer REST write failed"; exit 1; }
-          out=$(dotnet run --project samples/OpcUaClient -f net8.0 -c Release --no-build -- --config samples/OpcUaClient/opcua-server.xml)
+          rc=0
+          out=$(dotnet run --project samples/OpcUaClient -f net8.0 -c Release --no-build -- --config samples/OpcUaClient/opcua-server.xml 2>&1) || rc=$?
           echo "$out"
+          [ "$rc" -eq 0 ] || exit "$rc"
           echo "$out" | grep -q "OPC UA 读取链路验证通过" || { echo "::error::OpcUaServer OPC UA read failed"; exit 1; }
           echo "$out" | grep -q 'Setpoint.*66.5' || { echo "::error::OpcUaServer did not expose REST-written value"; exit 1; }
           kill "$server_pid" 2>/dev/null || true
