@@ -34,7 +34,7 @@ jobs:
             dotnet build "$proj" -c Release --nologo
           done
           # GettingStarted：Linux 只构 net8.0（WinForm 目标在 Windows job 验证）
-          dotnet build samples/GettingStarted/GettingStarted.csproj -c Release -f net8.0 --nologo
+          dotnet build samples/GettingStarted/GettingStarted.csproj -c Release -f net8.0 -p:EnableWindowsTargeting=true --nologo
 
       - name: Prepare runner environment
         run: |
@@ -107,7 +107,7 @@ jobs:
             esac
             dotnet build "$proj" -c Release --nologo
           done
-          dotnet build samples/GettingStarted/GettingStarted.csproj -c Release -f net8.0 --nologo
+          dotnet build samples/GettingStarted/GettingStarted.csproj -c Release -f net8.0 -p:EnableWindowsTargeting=true --nologo
 
       - name: Install simulator
         run: |
