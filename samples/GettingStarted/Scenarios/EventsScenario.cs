@@ -31,7 +31,11 @@ public sealed class EventsScenario : IScenario
 
     public string Description => "用 Watch 订阅点位变化，避免上位机全量轮询。零外部依赖。";
 
+    public ScenarioCategory Category => ScenarioCategory.Engine;
+
     public bool RequiresRealDevice => false;
+
+    public bool RequiresSimulator => false;
 
     public async Task RunAsync(Action<string> log, CancellationToken ct)
     {

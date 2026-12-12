@@ -25,11 +25,15 @@ public sealed class HelloScenario : IScenario
 
     public string Description => "最短的完整链路：连上设备、写一个值、再读回来比对。零外部依赖。";
 
+    public ScenarioCategory Category => ScenarioCategory.Basics;
+
     public bool RequiresRealDevice => false;
+
+    public bool RequiresSimulator => false;
 
     public async Task RunAsync(Action<string> log, CancellationToken ct)
     {
-        // ── 1. 配置（生产环境通常从 XML/JSON 文件加载，见 02 场景）───────────
+        // ── 1. 配置（生产环境通常从 XML/JSON 文件加载，见 04 场景）───────────
         var config = new DeviceConfig();
         config.SetParam("DeviceId", "DEMO-01");
         config.SetParam("Protocol", "virtual");     // 进程内虚拟 PLC

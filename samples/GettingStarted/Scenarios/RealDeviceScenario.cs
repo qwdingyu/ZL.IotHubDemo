@@ -8,10 +8,10 @@ using ZL.IotEngine.Orchestration;
 namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 
 /// <summary>
-/// 场景十：接**真实设备**（有真机时才跑）。
+/// 场景十一：接**真实设备**（有真机时才跑）。
 ///
 /// <para>
-/// 前面九个场景都用进程内虚拟 PLC，保证开箱即跑。但客户最终要连真机，
+/// 前面十个场景都不需要外部设备（进程内 VirtualPlc 或离线规划），保证开箱即跑。但客户最终要连真机，
 /// 本场景就是那段"从虚拟切到真实"的落点：**不写死任何设备参数**，
 /// 全部从环境变量读 ⇒ 同一份程序既能给 A 客户连西门子，也能给 B 客户连 Modbus。
 /// </para>
@@ -32,7 +32,7 @@ namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 /// set ZL_DEMO_PORT=502
 /// set ZL_DEMO_ADDRESS=0
 /// </code>
-/// 然后运行 `--headless 10`（或点按钮）。
+/// 然后运行 `--headless 11`（或点按钮）。
 /// </para>
 ///
 /// <para>
@@ -46,8 +46,12 @@ public sealed class RealDeviceScenario : IScenario
 
     public string Description => "用环境变量配置真机（协议/IP/端口/地址），不改代码。未配置时只打印引导。";
 
+    public ScenarioCategory Category => ScenarioCategory.Operations;
+
     /// <summary>只有本场景需要真实设备。README/按钮会用这个标记提示。</summary>
     public bool RequiresRealDevice => true;
+
+    public bool RequiresSimulator => false;
 
     public Task RunAsync(Action<string> log, CancellationToken ct)
     {
@@ -66,7 +70,7 @@ public sealed class RealDeviceScenario : IScenario
             log("       ZL_DEMO_WRITE    = 1（可选：做写读回自检，仅对可写点）");
             log("       字符串额外：ZL_DEMO_LENGTH（字节，默认 32）/ ZL_DEMO_ENCODING（默认 UTF-8）/");
             log("                    ZL_DEMO_STRING_KIND（默认 Raw；S7 用 S7String）");
-            log("  2) 重新运行本场景：GettingStarted --headless 10");
+            log("  2) 重新运行本场景：GettingStarted --headless 11");
             log("  3) 连不上时按提示的三条排查：端点 / 协议键 / 先用 virtual 验证代码。");
             log(string.Empty);
             log("ℹ️ 同一个协议键也能直接写进 XML 配置文件（见场景 04），效果相同。");
@@ -127,22 +131,38 @@ public sealed class RealDeviceScenario : IScenario
 
         log("✅ 已连接。开始读：");
         var r = ReadTyped(device, type);
-        log(r.ok ? $"   读成功：{r.value}" : $"   读失败：{r.kind} / {r.msg}");
+        if (!r.ok)
+        {
+            log($"❌ 读失败：{r.kind} / {r.msg}");
+            return Task.CompletedTask;
+        }
+        log($"   读成功：{r.value}");
 
         if (doWrite)
         {
             log(string.Empty);
             log("写入自检（ZL_DEMO_WRITE=1）：");
             var w = WriteTyped(device, type);
-            log(w.ok ? $"   写成功：{w.msg}" : $"   写失败：{w.kind} / {w.msg}");
-
-            if (w.ok)
+            if (!w.ok)
             {
-                var back = ReadTyped(device, type);
-                log(back.ok
-                    ? $"   读回：{back.value}  ⇒ 写入=读回，地址/类型/端序都对"
-                    : $"   读回失败：{back.kind} / {back.msg}");
+                log($"❌ 写失败：{w.kind} / {w.msg}");
+                return Task.CompletedTask;
             }
+            log($"   写成功：{w.msg}");
+
+            var expected = ExpectedTypedValue(type);
+            var back = ReadTyped(device, type);
+            if (!back.ok)
+            {
+                log($"❌ 读回失败：{back.kind} / {back.msg}");
+                return Task.CompletedTask;
+            }
+            if (!Equals(back.value, expected))
+            {
+                log($"❌ 读回值不符：期望 {expected}，实际 {back.value}。");
+                return Task.CompletedTask;
+            }
+            log($"   读回：{back.value}  ⇒ 写入=读回，地址/类型/端序都对");
         }
 
         log(string.Empty);
@@ -169,6 +189,15 @@ public sealed class RealDeviceScenario : IScenario
         "melsec-mc" => "D0",
         "omron-fins-tcp" => "D0",
         _ => "0",
+    };
+
+    private static object ExpectedTypedValue(string type) => type switch
+    {
+        "bool" => true,
+        "int" or "int32" => 12345,
+        "float" => 12.5f,
+        "string" => "HELLO",
+        _ => (short)12345,
     };
 
     private static (bool ok, object value, object kind, string msg) ReadTyped(IotDevice dev, string type)

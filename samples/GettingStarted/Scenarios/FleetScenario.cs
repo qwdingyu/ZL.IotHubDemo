@@ -27,7 +27,11 @@ public sealed class FleetScenario : IScenario
 
     public string Description => "4 台设备统一启动，其中 1 台故意失败；观察健康表定位 + 其余照常读写。零外部依赖。";
 
+    public ScenarioCategory Category => ScenarioCategory.Engine;
+
     public bool RequiresRealDevice => false;
+
+    public bool RequiresSimulator => false;
 
     public async Task RunAsync(Action<string> log, CancellationToken ct)
     {

@@ -33,7 +33,11 @@ public sealed class BatchReadScenario : IScenario
 
     public string Description => "离线可见的「为什么快」：相邻点位合并成读取块，请求数大幅下降（不连设备）。";
 
+    public ScenarioCategory Category => ScenarioCategory.Basics;
+
     public bool RequiresRealDevice => false;
+
+    public bool RequiresSimulator => false;
 
     public Task RunAsync(Action<string> log, CancellationToken ct)
     {

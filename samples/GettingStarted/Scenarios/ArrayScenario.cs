@@ -34,7 +34,11 @@ public sealed class ArrayScenario : IScenario
 
     public string Description => "真实执行 short[] 类型化写/读与 4 字节分片区域往返；Length 是字节数。零外部依赖。";
 
+    public ScenarioCategory Category => ScenarioCategory.Engine;
+
     public bool RequiresRealDevice => false;
+
+    public bool RequiresSimulator => false;
 
     public async Task RunAsync(Action<string> log, CancellationToken ct)
     {

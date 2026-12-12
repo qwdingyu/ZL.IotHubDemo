@@ -32,7 +32,11 @@ public sealed class StringScenario : IScenario
 
     public string Description => "显式编码 / 字符数≠字节数 / 部分协议带 2 字节头。零外部依赖。";
 
+    public ScenarioCategory Category => ScenarioCategory.Engine;
+
     public bool RequiresRealDevice => false;
+
+    public bool RequiresSimulator => false;
 
     public async Task RunAsync(Action<string> log, CancellationToken ct)
     {

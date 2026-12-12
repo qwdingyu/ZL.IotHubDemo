@@ -25,7 +25,11 @@ public sealed class ConfigFileScenario : IScenario
 
     public string Description => "用 XML 文件描述设备 + 点表，代码只写 IotDevice.Open(path)。零外部依赖。";
 
+    public ScenarioCategory Category => ScenarioCategory.Basics;
+
     public bool RequiresRealDevice => false;
+
+    public bool RequiresSimulator => false;
 
     public Task RunAsync(Action<string> log, CancellationToken ct)
     {

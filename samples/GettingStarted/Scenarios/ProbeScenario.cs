@@ -22,7 +22,11 @@ public sealed class ProbeScenario : IScenario
 
     public string Description => "IotProbe 先离线校验点表，再连接逐点读取；默认只读，输出可取证报告。零外部依赖。";
 
+    public ScenarioCategory Category => ScenarioCategory.Operations;
+
     public bool RequiresRealDevice => false;
+
+    public bool RequiresSimulator => false;
 
     public async Task RunAsync(Action<string> log, CancellationToken ct)
     {
@@ -57,9 +61,19 @@ public sealed class ProbeScenario : IScenario
 
             log(string.Empty);
             if (report.IsSuccess)
+            {
                 log($"✅ 进场前自检通过：离线校验 + 活体探测 {report.Tags.Count}/{report.Tags.Count}（全程未写设备）");
+            }
             else
-                log($"❌ 进场前自检失败：{report.Error ?? "见上方点位/离线报告"}");
+            {
+                // 失败行自带关键计数：只看汇总日志也能判断是"离线 / 未连接 / 哪个点位"，
+                // 不必回头翻上文（CI 与现场截图往往只留最后几行）。
+                int okTags = report.Tags.Count(t => t.ReadOk && t.FormatOk);
+                log($"❌ 进场前自检失败：离线通过={report.Offline?.IsSuccess}  已连接={report.Connected}"
+                    + $"  点位通过={okTags}/{report.Tags.Count}");
+                if (!string.IsNullOrEmpty(report.Error)) log("   原因：" + report.Error);
+                foreach (var e in report.Warnings) log("   · " + e);
+            }
         }
         catch (Exception ex)
         {

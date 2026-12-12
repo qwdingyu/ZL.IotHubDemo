@@ -27,7 +27,11 @@ public sealed class DiagnosticsScenario : IScenario
 
     public string Description => "可判别读 / 质量码 / 诊断快照 / 运行时增删设备。零外部依赖。";
 
+    public ScenarioCategory Category => ScenarioCategory.Engine;
+
     public bool RequiresRealDevice => false;
+
+    public bool RequiresSimulator => false;
 
     public async Task RunAsync(Action<string> log, CancellationToken ct)
     {

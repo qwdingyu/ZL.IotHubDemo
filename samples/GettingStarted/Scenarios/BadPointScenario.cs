@@ -31,7 +31,11 @@ public sealed class BadPointScenario : IScenario
 
     public string Description => "注入一个必定读失败的地址，观察引擎把它隔离后其余点位继续正常采集。零外部依赖。";
 
+    public ScenarioCategory Category => ScenarioCategory.Basics;
+
     public bool RequiresRealDevice => false;
+
+    public bool RequiresSimulator => false;
 
     public async Task RunAsync(Action<string> log, CancellationToken ct)
     {

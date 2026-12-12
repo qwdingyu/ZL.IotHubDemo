@@ -29,6 +29,8 @@ internal static class ScenarioCatalog
         new ArrayScenario(),
         new ProbeScenario(),
         new RealDeviceScenario(),
+        new Dlt645Scenario(),
+        new BacnetScenario(),
     };
 }
 
@@ -37,7 +39,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        // ── headless：给 CI / 自动化用，跑全部（或指定）场景，输出走控制台 ──
+        // ── headless：给 CI / 自动化用，默认跑入门/引导批次（排除需仿真器场景） ──
         if (args.Length > 0 && args[0].Equals("--headless", StringComparison.OrdinalIgnoreCase))
         {
             return RunHeadless(args.Skip(1).ToArray());
@@ -61,9 +63,9 @@ internal static class Program
         System.Windows.Forms.Application.Run(new MainForm());
         return 0;
 #else
-        // 非 Windows 目标（net8.0，供 Linux CI）：没有 GUI，默认行为改为跑一遍全部场景。
+        // 非 Windows 目标（net8.0，供 Linux CI）：没有 GUI，默认行为改为跑一遍默认批次。
         // ⚠️ 这不只是"方便"：CI 必须验证场景真的能跑，而不是只编译通过。
-        Console.WriteLine("当前目标框架不含 WinForm（net8.0），自动以 headless 模式运行全部场景。");
+        Console.WriteLine("当前目标框架不含 WinForm（net8.0），自动以 headless 模式运行默认批次。");
         Console.WriteLine("在 Windows 上请用 net8.0-windows 或 net48 目标启动图形引导页。");
         Console.WriteLine();
         return RunHeadless(Array.Empty<string>());
@@ -76,20 +78,22 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine("用法：");
         Console.WriteLine("  GettingStarted                         打开图形引导页（左侧选场景）");
-        Console.WriteLine("  GettingStarted --headless              在控制台依次跑全部场景");
-        Console.WriteLine("  GettingStarted --headless 01           只跑标题或序号匹配 \"01\" 的场景");
+        Console.WriteLine("  GettingStarted --headless              依次跑默认批次（含真机引导，不含需仿真器场景）");
+        Console.WriteLine("  GettingStarted --headless 12           只跑标题或序号匹配 \"12\" 的场景（含需仿真器场景）");
         Console.WriteLine("  GettingStarted --help                  显示本帮助");
         Console.WriteLine();
         Console.WriteLine("可用场景：");
         foreach (var s in ScenarioCatalog.All)
         {
-            Console.WriteLine($"  {s.Title}");
+            var requirement = s.RequiresSimulator ? " [需仿真器]"
+                : s.RequiresRealDevice ? " [需真机]" : string.Empty;
+            Console.WriteLine($"  {s.Title}{requirement}");
             Console.WriteLine($"      {s.Description}");
         }
     }
 
     /// <summary>
-    /// 控制台模式：跑指定（或全部）场景，任一场景抛异常即返回非 0。
+    /// 控制台模式：跑指定（或默认批次）场景，任一场景抛异常即返回非 0。
     /// <para>
     /// ⚠️ 这是 CI 的验收入口 ⇒ 必须**真的执行**场景逻辑，不能只打印"通过"。
     /// </para>
@@ -97,11 +101,13 @@ internal static class Program
     private static int RunHeadless(string[] args)
     {
         var filter = args.Length > 0 ? args[0] : null;
-        var scenarios = filter == null
-            ? ScenarioCatalog.All
+        // 无过滤器是“开箱即跑”批次：绝不能因为用户没起仿真器就让入门路径变红。
+        // 真机场景未配置环境变量时只打印引导；显式指定 12/13 时才运行仿真器场景。
+        var scenarios = (filter == null
+            ? ScenarioCatalog.All.Where(s => !s.RequiresSimulator)
             : ScenarioCatalog.All
-                .Where(s => s.Title.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0)
-                .ToList();
+                .Where(s => s.Title.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0))
+            .ToList();
 
         if (scenarios.Count == 0)
         {
