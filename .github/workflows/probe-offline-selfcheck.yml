@@ -10,3 +10,30 @@ jobs:
     with:
       config: samples/ProbeOffline/device.xml
       upload-report: false
+
+  invalid-config:
+    uses: ./.github/workflows/probe-offline.yml
+    with:
+      config: samples/ProbeOffline/invalid-device.xml
+      fail-on-error: false
+      upload-report: false
+
+  assert-results:
+    needs: [valid-config, invalid-config]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assert positive and negative results
+        shell: bash
+        env:
+          VALID_PASSED: ${{ needs.valid-config.outputs.passed }}
+          INVALID_PASSED: ${{ needs.invalid-config.outputs.passed }}
+        run: |
+          echo "valid-config passed=${VALID_PASSED}; invalid-config passed=${INVALID_PASSED}"
+          if [ "$VALID_PASSED" != "true" ]; then
+            echo "::error::valid configuration must pass offline validation"
+            exit 1
+          fi
+          if [ "$INVALID_PASSED" != "false" ]; then
+            echo "::error::invalid configuration must fail offline validation"
+            exit 1
+          fi

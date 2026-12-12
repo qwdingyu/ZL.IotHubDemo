@@ -102,7 +102,8 @@ else            Console.WriteLine($"{r.Kind}: {r.Message}");
 - 不连接 PLC、不写设备、不需要 secret；
 - 校验失败默认让调用方 CI 失败；
 - 可选上传 Markdown/JSON 报告；
-- 仅接受仓库内相对路径，拒绝绝对路径、`..` 和反斜杠。
+- 仅接受仓库内相对路径，拒绝绝对路径、`..` 和反斜杠；
+- 通过 `passed` 输出返回离线校验结果；需要收集失败结果时可设 `fail-on-error: false`，再由调用方断言。
 
 在调用仓的 `.github/workflows/` 中放入：
 
@@ -123,6 +124,8 @@ jobs:
 ```
 
 完整示例见 [`samples/ProbeOffline/caller.yml`](./samples/ProbeOffline/caller.yml)。
+本仓的 [`probe-offline-selfcheck.yml`](./.github/workflows/probe-offline-selfcheck.yml) 同时运行合法与非法配置：
+合法配置必须返回 `passed=true`，非法配置必须以 `fail-on-error: false` 调用并返回 `passed=false`，任一项不符即让自检失败。
 报告默认脱敏，但 `--redact` 不处理 TagId、Address、DeviceId；对外 artifact 前仍需确认点表可以分享。
 
 ---

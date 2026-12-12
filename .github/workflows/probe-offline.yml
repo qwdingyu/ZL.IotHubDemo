@@ -2,6 +2,10 @@ name: Probe offline validation
 
 on:
   workflow_call:
+    outputs:
+      passed:
+        description: Whether the offline probe command succeeded.
+        value: ${{ jobs.validate.outputs.passed }}
     inputs:
       config:
         description: Repository-relative XML/JSON device configuration path.
@@ -34,6 +38,8 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    outputs:
+      passed: ${{ steps.probe.outcome == 'success' }}
     steps:
       - name: Checkout caller repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -74,6 +80,7 @@ jobs:
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
 
       - name: Run offline probe
+        id: probe
         shell: bash
         continue-on-error: ${{ inputs.fail-on-error == false }}
         env:

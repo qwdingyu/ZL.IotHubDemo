@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Device DeviceId="PROBE-CI-INVALID" Protocol="siemens-s7" DeviceIp="127.0.0.1" Port="31002"
+        Rack="0" Slot="1" ReadInterval="100">
+  <TagItem Id="BROKEN" Address="DB1.DBW0" DataTypeCode="not-a-real-type" TagType="M" />
+</Device>
