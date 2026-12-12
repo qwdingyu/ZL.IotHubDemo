@@ -100,7 +100,7 @@ dotnet run --project samples/Advanced -f net8.0
 - 业务壳的构造必须是 **`(DeviceConfig, IPlcDriver)` 注入式**：
   驱动由编排层创建后注入，壳不要自己 `new` 驱动（否则授权名额/时序会出问题）。
 - `OnManagedTriggerDataChange` 里只做轻量业务；不要阻塞、不要抛异常。
-- 免费版最多 10 台设备；`fleet.json` 只有 2 台，不会触限。
+- 评估、开发与测试按许可使用；生产或商业用途需获得有效授权，具体以根目录 [`LICENSE`](../../LICENSE) 为准。
 
 ## 下一步
 

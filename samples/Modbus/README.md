@@ -9,7 +9,7 @@
 ```bash
 dotnet tool install -g PlcSimulator.Cli     # 一次性
 plcsim --protocols modbus-tcp --ports modbus=31502 --headless --auto-start   # 另开一个窗口
-cd samples/Modbus && dotnet run
+cd samples/Modbus && dotnet run -f net8.0
 ```
 
 ## 你会看到

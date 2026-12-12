@@ -5,11 +5,8 @@
 //     而不是具体驱动类型。因为下游"只装 ZL.IotDriver"时，最自然的写法就是
 //     `IPlcDevice dev = new XxxDriver(cfg);` —— 而**契约上没有的能力，这种写法根本编译不过**。
 //
-//  ⚠️ 需要 **契约收归后的版本**（`WriteBytes` / `WriteString` 是 2026-11-22 才收进 `IPlcDevice` 契约的；
-//     本文按 2.4.1 表述，版本号以实际发布为准）：
-//     · 2.3.0 及以前：`WriteString` 是**扩展方法**（要额外 `using`，且靠接口分派 + 兜底）
-//     · `WriteBytes`（同步）在契约里**不存在** ⇒ 只能写 `Write(addr, byte[])`
-//     现在两者都是**契约成员** ⇒ 接口变量直接可用，且**所有驱动都必须实现**。
+//  本文按 **3.1.0** 表述：`WriteBytes` / `WriteString` 都是 `IPlcDevice` 契约成员，
+//  接口变量可直接调用；不支持的字符串布局会明确失败。
 //
 //  运行（先起三菱 MC 仿真器）：
 //      dotnet run --project samples/DriverOnly -f net8.0 -- --protocol arrays
@@ -81,7 +78,7 @@ internal static class ArrayAndRawExample
         WriteInt32BigEndian(custom, 4, 987654);        // 总量
         Encoding.ASCII.GetBytes("ZL-PLCBASE").CopyTo(custom, 8);   // 文本（不足补 0）
 
-        var wRaw = plc.WriteBytes("D200", custom);      // ⭐ 契约成员（契约收归后）
+        var wRaw = plc.WriteBytes("D200", custom);      // 契约成员
         Console.WriteLine($"[② 写原始字节块] WriteBytes(\"D200\", 24 字节) ⇒ {Ok(wRaw)}");
 
         var raw = plc.ReadBytes("D200", 24);            // 契约成员 `length` **恒为字节**

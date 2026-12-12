@@ -8,10 +8,10 @@ using ZL.IotEngine.Orchestration;
 namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 
 /// <summary>
-/// 场景十：接**真实设备**（有真机时才跑）。
+/// 场景十一：接**真实设备**（有真机时才跑）。
 ///
 /// <para>
-/// 前面九个场景都用进程内虚拟 PLC，保证开箱即跑。但客户最终要连真机，
+/// 前面十个场景都用进程内虚拟 PLC，保证开箱即跑。但客户最终要连真机，
 /// 本场景就是那段"从虚拟切到真实"的落点：**不写死任何设备参数**，
 /// 全部从环境变量读 ⇒ 同一份程序既能给 A 客户连西门子，也能给 B 客户连 Modbus。
 /// </para>
@@ -21,18 +21,18 @@ namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 /// <code>
 /// # 西门子 S7-1200
 /// set ZL_DEMO_PROTOCOL=siemens-s7
-/// set ZL_DEMO_IP=192.168.0.10
+/// set ZL_DEMO_IP=192.0.2.10
 /// set ZL_DEMO_PORT=102
 /// set ZL_DEMO_ADDRESS=DB1.DBW0
 /// set ZL_DEMO_TYPE=short
 ///
 /// # Modbus TCP
 /// set ZL_DEMO_PROTOCOL=modbus-tcp
-/// set ZL_DEMO_IP=192.168.0.20
+/// set ZL_DEMO_IP=192.0.2.20
 /// set ZL_DEMO_PORT=502
 /// set ZL_DEMO_ADDRESS=0
 /// </code>
-/// 然后运行 `--headless 10`（或点按钮）。
+/// 然后运行 `--headless 11`（或点按钮）。
 /// </para>
 ///
 /// <para>
@@ -59,14 +59,14 @@ public sealed class RealDeviceScenario : IScenario
             log("有真机时按下面三步即可（把值换成你的设备）：");
             log("  1) 设置环境变量：");
             log("       ZL_DEMO_PROTOCOL = siemens-s7 | modbus-tcp | melsec-mc | omron-fins-tcp | …");
-            log("       ZL_DEMO_IP       = 设备 IP（如 192.168.0.10）");
+            log("       ZL_DEMO_IP       = 设备 IP（如 192.0.2.10）");
             log("       ZL_DEMO_PORT     = 端口（S7=102，Modbus TCP=502，三菱 MC=5000…）");
             log("       ZL_DEMO_ADDRESS  = 一个点位地址（S7: DB1.DBW0；Modbus: 0；三菱: D100）");
             log("       ZL_DEMO_TYPE     = short | int | float | bool | string（默认 short）");
             log("       ZL_DEMO_WRITE    = 1（可选：做写读回自检，仅对可写点）");
             log("       字符串额外：ZL_DEMO_LENGTH（字节，默认 32）/ ZL_DEMO_ENCODING（默认 UTF-8）/");
             log("                    ZL_DEMO_STRING_KIND（默认 Raw；S7 用 S7String）");
-            log("  2) 重新运行本场景：GettingStarted --headless 10");
+            log("  2) 重新运行本场景：GettingStarted --headless 11");
             log("  3) 连不上时按提示的三条排查：端点 / 协议键 / 先用 virtual 验证代码。");
             log(string.Empty);
             log("ℹ️ 同一个协议键也能直接写进 XML 配置文件（见场景 04），效果相同。");

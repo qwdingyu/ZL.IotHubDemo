@@ -11,7 +11,7 @@ on:
 
 jobs:
   # ── 日常 PR：只构建 + 零外部进程的 GettingStarted ────────────────────────
-  # 815 §6.5：入门路径必须先于任何仿真器步骤执行；仿真器在 nightly job。
+  # 入门路径必须先于任何仿真器步骤执行；仿真器在 nightly job。
   build-and-run:
     runs-on: ubuntu-latest
     steps:
@@ -36,14 +36,15 @@ jobs:
           # GettingStarted：Linux 只构 net8.0（WinForm 目标在 Windows job 验证）
           dotnet build samples/GettingStarted/GettingStarted.csproj -c Release -f net8.0 --nologo
 
-      - name: Prepare Linux license fingerprint
+      - name: Prepare runner environment
         run: |
-          # GitHub runner 的 product_uuid 可能 root-only；放开读取或让指纹回退到 /etc/machine-id。
+          # 某些容器化 runner 的机器标识路径不可读；必要时调整访问权限。
           if [ -e /sys/class/dmi/id/product_uuid ] && [ ! -r /sys/class/dmi/id/product_uuid ]; then
-            sudo chmod a+r /sys/class/dmi/id/product_uuid 2>/dev/null || true
-          fi
-          if [ -e /sys/class/dmi/id/product_uuid ] && [ ! -r /sys/class/dmi/id/product_uuid ]; then
-            sudo mount --bind /dev/null /sys/class/dmi/id/product_uuid 2>/dev/null || true
+            sudo chmod a+r /sys/class/dmi/id/product_uuid
+            if [ ! -r /sys/class/dmi/id/product_uuid ]; then
+              echo "::error::Unable to read the runner machine identifier path"
+              exit 1
+            fi
           fi
 
       # 零外部进程：VirtualPlc 全在进程内；这是客户的第一体验，必须每次 PR 都跑。
@@ -63,9 +64,9 @@ jobs:
           echo "$out" | grep -q "进场前自检通过" || { echo "::error::Probe scenario failed"; exit 1; }
           echo "$out" | grep -q "文件舰队" || { echo "::error::File fleet scenario missing"; exit 1; }
           echo "$out" | grep -q "只做引导，不连接设备" || { echo "::error::RealDevice scenario should print guidance when unconfigured"; exit 1; }
-          echo "✅ GettingStarted: 10 scenarios, zero external process (exit code enforced)"
+          echo "✅ GettingStarted: 11 scenarios total, 10 zero external process (exit code enforced)"
 
-  # ── Windows：WinForm 目标编译 + headless 运行（补 L-2）────────────────────
+  # ── Windows：WinForm 目标编译 + headless 运行 ────────────────────────────
   build-winforms:
     runs-on: windows-latest
     steps:
@@ -113,13 +114,14 @@ jobs:
           dotnet tool install -g PlcSimulator.Cli --version 2.2.15
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
 
-      - name: Prepare Linux license fingerprint
+      - name: Prepare runner environment
         run: |
           if [ -e /sys/class/dmi/id/product_uuid ] && [ ! -r /sys/class/dmi/id/product_uuid ]; then
-            sudo chmod a+r /sys/class/dmi/id/product_uuid 2>/dev/null || true
-          fi
-          if [ -e /sys/class/dmi/id/product_uuid ] && [ ! -r /sys/class/dmi/id/product_uuid ]; then
-            sudo mount --bind /dev/null /sys/class/dmi/id/product_uuid 2>/dev/null || true
+            sudo chmod a+r /sys/class/dmi/id/product_uuid
+            if [ ! -r /sys/class/dmi/id/product_uuid ]; then
+              echo "::error::Unable to read the runner machine identifier path"
+              exit 1
+            fi
           fi
 
       - name: Start simulators (S7×2 / Modbus / Omron / Melsec / OPC UA)

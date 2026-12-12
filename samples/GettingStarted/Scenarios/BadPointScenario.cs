@@ -56,7 +56,7 @@ public sealed class BadPointScenario : IScenario
         }
 
         // ── 注入坏点：让 BAD_1 的每次读取都超时 ──────────────────────────────
-        // ⚠️ 这里用 device.Raw 属于 docs/840 §6.3 的**诊断/测试**用途：
+        // ⚠️ 这里用 device.Raw 仅用于**诊断/测试**：
         //   生产业务禁止拿 Raw（它绕过 deviceLock 与批量帧）。
         //   本场景是"制造一个现场故障"来演示隔离，正属于允许的诊断场景。
         // VirtualPlc.Fail 是 Testing 包的真实 API：

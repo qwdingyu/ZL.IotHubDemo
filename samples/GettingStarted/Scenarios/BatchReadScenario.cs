@@ -60,11 +60,11 @@ public sealed class BatchReadScenario : IScenario
         config.SetParam("Port", 31002);
         config.SetParam("Tags", tags);
 
-        // ⚠️ 本场景**故意**用 C 层 DriverFactory，这属于 docs/840 允许的例外：
+        // ⚠️ 本场景**故意**用 C 层 DriverFactory，仅用于离线查看规划：
         //   我们要的是"**规划能力**"——它只在 DeviceRoot/DeviceBase 上暴露，
         //   A 层门面（IotDevice/IotFleet）刻意不暴露计划内部结构。
         //   ⇒ 这一处是"离线看规划"的诊断用途，不是业务读写入口。
-        //   ⚠️ 业务代码请勿照抄：正常读写一律用 IotDevice / IotFleet（docs/840 §2.2）。
+        //   ⚠️ 业务代码请勿照抄：正常读写一律用 IotDevice / IotFleet。
         //   DriverFactory 必须自己 Dispose，否则连接/后台任务/授权计数不会归还。
         //
         //   另外：DriverFactory.Create 是纯构造（会异步发起首连，但我们不等待），

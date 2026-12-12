@@ -79,19 +79,15 @@ internal sealed partial class MainForm : Form
 
         BuildScenarioButtons();
 
-        // ⚠️ **必须在后台线程打开设备**（3.0.0 的一个已知产品缺陷）：
-        //   ZL.License 首次取机器指纹走 WMI 的 sync-over-async，在 WinForm UI 线程上会死锁
-        //   （dotnet-stack 实测栈：MachineFingerprint.GetCurrent → TaskAwaiter.GetResult）。
-        //   线程池上没有 SynchronizationContext ⇒ 不死锁（首次约 1–3 秒）。
-        //   3.0.1 已把 WMI 换成注册表/固件表（同步、毫秒级），届时此约束自然消失。
+        // ⚠️ 设备打开放到后台线程，避免首次初始化或设备连接阻塞 UI。
         //   沙箱设备只创建一次，生命周期归本窗体；场景里的设备仍由各场景 using 自行释放。
-        _workbench.ShowStatus("正在准备演示设备（首次会取机器指纹，约 1–3 秒）…");
+        _workbench.ShowStatus("正在准备演示设备…");
         try
         {
             var sandbox = await Task.Run(() => CreateSandboxDevice()).ConfigureAwait(true);
             if (IsDisposed)
             {
-                // 用户在"首次取指纹 1–3 秒"内就关窗：新设备还没挂到字段上，必须在这里释放
+                // 用户在演示设备准备完成前就关窗：新设备还没挂到字段上，必须在这里释放
                 try { sandbox.Dispose(); } catch { /* 忽略 */ }
                 return;
             }
@@ -170,7 +166,7 @@ internal sealed partial class MainForm : Form
 
             try
             {
-                // 场景整体放线程池执行：避免同步 PLC IO/旧版 License 指纹阻塞 UI。
+                // 场景整体放线程池执行：避免同步 PLC IO 或设备初始化阻塞 UI。
                 await Task.Run(() => scenario.RunAsync(AppendLine, token)).ConfigureAwait(true);
             }
             catch (OperationCanceledException)

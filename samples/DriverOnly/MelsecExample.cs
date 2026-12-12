@@ -33,8 +33,8 @@ internal static class MelsecExample
         var wTotal = plc.Write("D1", 123456);
         var wTemp = plc.Write("D3", 42.5f);
 
-        // MitsubishiMcDriver 提供 ReadString，但没有 WriteString
-        // ⇒ 字符串按原始字节写，长度由调用方补到字段宽度。
+        // MitsubishiMcDriver 的 WriteString 仅支持 Raw；这里按原始字节写，
+        // 长度由调用方补到字段宽度。
         var payload = new byte[8];
         Encoding.ASCII.GetBytes("HELLO").CopyTo(payload, 0);
         var wText = plc.WriteBytes("D10", payload);

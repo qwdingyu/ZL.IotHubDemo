@@ -125,7 +125,7 @@ dotnet run --project samples/OpcUaClient -f net8.0 -- \
    2.3.0 包存在“每个点位 `success=true`、但顶层 `succeeded=0`”的计数缺陷；
    **2.4.1 已修**（2.4.0 的 Server 包不可用；顶层 `success` 仅全部成功才 true，并给出 `succeeded`/`failed` 计数）。
    示例默认用**缓存读**，写读校验用 `batch-write?verify=true`。
-5. **3.0.0 起 OPC UA 服务端类型移到独立包 `ZL.IotEngine.OpcUa`**（P2-14 拆包）：
+5. **3.0.0 起 OPC UA 服务端类型位于独立包 `ZL.IotEngine.OpcUa`**：
    本示例只引用 `ZL.IotHub.Server`，传递依赖已包含新包，**代码无需改动**；
    但如果你自己的宿主直接 `new IotOpcUaServer(...)`，必须额外引用 `ZL.IotEngine.OpcUa`。
 

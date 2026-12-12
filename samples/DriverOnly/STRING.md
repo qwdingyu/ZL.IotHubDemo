@@ -130,12 +130,14 @@ var gb2312 = Encoding.GetEncoding("GB2312");
 
 ## 六、只装 Driver 时的读写 API
 
+3.1.0 中，`ReadString` / `WriteString` / `WriteStringAsync` 都是 `IPlcDevice` 的契约成员；驱动是否支持某种布局，由 `StringKind` 体现。
+
 | 驱动 | 读 | 写 |
 |---|---|---|
-| `SiemensS7Driver` | `ReadS7String(...)` | `WriteString(..., StringKind.S7String, ...)`（实例方法） |
-| `ModbusTcpDriver` | `ReadString(...)` | `WriteString(..., StringKind.Raw, ...)`（实例方法） |
-| `OmronFinsDriver` | `ReadString(...)` | **无** `WriteString` ⇒ `WriteBytes` + 自己补字段宽度 |
-| `MitsubishiMcDriver` | `ReadString(...)` | **无** `WriteString` ⇒ 同上 |
+| `SiemensS7Driver` | `ReadS7String(...)` / `ReadS7WString(...)` | `WriteString(..., StringKind.S7String / S7WString / Raw, ...)` |
+| `ModbusTcpDriver` | `ReadString(...)` | `WriteString(..., StringKind.Raw, ...)` |
+| `OmronFinsDriver` | `ReadString(...)` | `WriteString(..., StringKind.Raw, ...)`；也可用 `WriteBytes` 并自己补字段宽度 |
+| `MitsubishiMcDriver` | `ReadString(...)` | `WriteString(..., StringKind.Raw, ...)`；也可用 `WriteBytes` 并自己补字段宽度 |
 
-> `PlcDeviceStringWriteExtensions.WriteString(this IPlcDevice, ...)` 在 `ZL.IotEngine` 里，
-> 不在 `ZL.IotDriver` 里。只装 Driver 时不要调用那个扩展方法。
+> Omron / 三菱没有 S7 STRING 的布局，传入 S7 布局会明确失败，不会静默按 Raw 写出。
+> 使用 `WriteBytes` 时，写入宽度由调用方保证；库不会自动补零到 PLC 字段末尾。

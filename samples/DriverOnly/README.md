@@ -168,7 +168,7 @@ dotnet run --project samples/DriverOnly -f net8.0 -- --protocol melsec
 
 ```bash
 dotnet run --project samples/DriverOnly -f net8.0 -- \
-  --protocol s7 --ip 192.168.1.10 --port 102
+  --protocol s7 --ip 192.0.2.10 --port 102
 ```
 
 各协议的构造参数：
@@ -189,7 +189,7 @@ dotnet run --project samples/DriverOnly -f net8.0 -- \
 
 ## 四、只装 Driver 时，字符串怎么写？
 
-**契约收归后（本文按 3.1.0 表述，以实际发布为准）**：`WriteString` 是 `IPlcDevice` 的**契约成员**（同步 + 异步）⇒ **任何驱动都提供**，
+**3.1.0**：`WriteString` 是 `IPlcDevice` 的**契约成员**（同步 + 异步）⇒ **任何驱动都提供**，
 不再有"这个驱动有没有"的问题，只剩"**这个驱动支持哪些 `StringKind`**"。
 
 | 驱动 | 字符串读 | 字符串写（`WriteString` 支持的格式） |
@@ -201,13 +201,8 @@ dotnet run --project samples/DriverOnly -f net8.0 -- \
 | `MitsubishiMcDriver` | `ReadString(...)` | **仅 `Raw`**（其余格式 `Fail` 并说明） |
 | `AbDeviceAdapter`（OSS 线） | `ReadString(...)` | **仅 `Raw`**（AB 的 STRING 是结构体类型，见下） |
 
-> **不支持的格式会明确失败**（消息里点名该格式并给指引），**不会静默按 Raw 写出** ——
-> 后者会让你在 PLC 里看到错误数据却毫无提示。这是 2026-11-22 收归契约时一并钉住的（有测试）。
->
-> 2.3.0 及以前的历史：`WriteString` 是 `ZL.IotAbstraction` 里的**扩展方法**
-> （2.3.0 里它在 **`ZL.IotEngine/Orchestration/`** ⇒ 只装 Driver 时**根本拿不到**，必须额外引 `ZL.IotEngine` 并 `using ZL.IotEngine.Orchestration;`；11-20 的源码才搬到 `ZL.IotAbstraction`。它内部按能力接口分派、未实现时走兜底），
-> 且**同步 `WriteBytes` 不在契约里** ⇒ 接口变量上 `plc.WriteBytes(...)` 编译不过。
-> 这两点现在都已修正。
+> 不支持的格式会明确失败（消息里点名该格式并给指引），**不会静默按 Raw 写出** ——
+> 后者会让你在 PLC 里看到错误数据却毫无提示。
 
 Omron / 三菱 字符串写示例：
 
@@ -233,19 +228,16 @@ var text = plc.ReadString("D10", 8, Encoding.ASCII);
 
 ---
 
-> [!] **版本要求：3.0.0 起（当前 3.1.0）**（2026-12-11）
+> [!] **版本要求：3.1.0**
 >
 > 本节及以下涉及 `ReadArray` / `WriteArray` / `WriteBytes` / `WriteString` 的示例，
-> **都已在 3.0.0 起提供**（`ZL.IotDriver` 依赖的 `ZL.IotAbstraction` 同步升级）：
+> 使用 **3.1.0** 提供的 API（`ZL.IotDriver` 依赖的 `ZL.IotAbstraction` 同步升级）：
 >
-> | 用到的 API | 2.3.0 及以前 | **3.1.0（当前）** |
-> |---|---|---|
-> | `IPlcDevice.WriteBytes` / `WriteString`（同步）| ❌ 不存在（只能写 `Write(addr, byte[])`）| ✅ 契约成员 |
-> | `ReadArray<T>` / `WriteArray<T>` 扩展 | ❌ 在 `ZL.IotEngine.Orchestration` ⇒ 只装 Driver **拿不到** | ✅ 在 `ZL.IotAbstraction.Orchestration` |
-> | `WriteString`（`StringKind` 5 参）| ⚠️ `ZL.IotEngine` 里的扩展方法（靠接口分派 + 兜底）| ✅ 契约成员，不支持的格式明确 `Fail` |
->
-> 历史：2.4.0 发布前本示例无法编译（它演示的就是新 API），当时可退回
-> `git checkout c70e657`（只含 2.3.0 可用的示例）。
+> | 用到的 API | 位置 |
+> |---|---|
+> | `IPlcDevice.WriteBytes` / `WriteString`（同步）| `ZL.IotAbstraction.Abstractions` 契约成员 |
+> | `ReadArray<T>` / `WriteArray<T>` 扩展 | `ZL.IotAbstraction.Orchestration` |
+> | `WriteString` / `WriteStringAsync`（同步 + 异步）| `IPlcDevice` 契约成员，不支持的格式明确 `Fail` |
 
 ---
 
@@ -362,9 +354,7 @@ dotnet run --project samples/DriverOnly -f net8.0 -- --protocol bulk-s7   # 默�
 > 需要编排/缓存/批量/多设备管理时，再加 `ZL.IotEngine`。
 >
 > 驱动包只依赖 `ZL.IotAbstraction`，不会把整个引擎拖进来。
-> 授权链路是 `ZL.IotDriver → ZL.IotAbstraction → ZL.License`。IO 通道有 L2 检查、写操作有 L3 门禁；
-> **Trial 态无时长限制、不限协议、可读写**（产品策略），正常试用不会被拦。
-> 正式授权按 `ZL.License` 的 license 文件配置。
+> 评估、开发与测试按许可使用；生产或商业用途需获得有效授权，具体以根目录 [`LICENSE`](../../LICENSE) 为准。
 >
 > **多线程可以共享一个实例**：驱动内部有 IO 锁，并发调用会**串行执行**
 > （实测：4 线程 × 200 次读写，800 次操作 0 错误）。
@@ -411,34 +401,34 @@ plc.Write(address, byte[]);
 | Omron FINS | `D0.0`（位）/ `D1`（字）/ `D2`（双字） | `D` 区按字；位用 `.0` |
 | Mitsubishi MC | `M0`（位）/ `D0`（字）/ `D1`（双字） | 前缀齐全：`D/M/W/X/Y/L/B/F/V/S/R/ZR`… |
 
-> [!] **Modbus 一基地址 / DI 的坑：2.4.1 已修，2.3.0 及以前受影响**
+> [!] **Modbus 一基地址 / DI 的坑：2.4.1 已修，旧版本受影响**
 >
-> 2.3.0 及以前实测：`Write("00001", true)` 落到**线圈偏移 0**（写路径做了一基归一），
+> 旧版本实测：`Write("00001", true)` 落到**线圈偏移 0**（写路径做了一基归一），
 > 而 `ReadBool("00001")` 读**线圈偏移 1**（位读路径未做一基归一）⇒ 写 A 点、读 B 点；
 > 且 `ReadBool("10001")` 走 FC1 读**线圈 10001**，不是 DI 0。
-> **2.4.1 已修**（`a5f0a3f`）：`00001` 与 `0` 指向同一线圈，`1xxxx` 走 FC2。
-> 若仍 pin 2.3.0：线圈请用**裸数字 `0` / `1`（0 基）**，DI 请用 `ReadBytesInArea`：
+> **2.4.1 已修**：`00001` 与 `0` 指向同一线圈，`1xxxx` 走 FC2。
+> 若仍使用旧版本：线圈请用**裸数字 `0` / `1`（0 基）**，DI 请用 `ReadBytesInArea`：
 >
 > ```csharp
 > var di = plc.ReadBytesInArea("DI", 0, 1);      // 1 字节 = 8 位
 > bool di0 = di.IsSuccess && (di.Content[0] & 1) != 0;
 > ```
 >
-> 实测（2.3.0）：线圈 0=true 时，`ReadBytesInArea("C",0,1)` = `01`、
+> 实测：线圈 0=true 时，`ReadBytesInArea("C",0,1)` = `01`、
 > `ReadBytesInArea("DI",0,1)` = `00` ⇒ 两个区确实分开。
 >
 > 📌 **读位区请用 `ReadBool` / `ReadBitsAsync`**；`ReadBytes` 是给寄存器/字节块用的。
-> 2.3.0 的 Modbus TCP 对「位区 + `ReadBytes`」有长度换算缺陷（2.4.1 已修），
+> 旧版本 Modbus TCP 对「位区 + `ReadBytes`」有长度换算缺陷（2.4.1 已修），
 > 表现为「返回 N 字节，与请求的 M 字节不符」。
 >
 > ⚠️ **位区地址不要用 `WriteBytes` / `Write(short/int/float)`。**
 > 实测：`WriteBytes("00001", ...)` 返回**成功**，但写的是**保持寄存器 0**，不是线圈 0。
 > 位区请用 `Write(address, bool)` 或 `WriteAsync(address, bool[])`。
-> （这是已知行为，属于「调用方用错 API」；是否改为明确拒绝待产品裁定。）
+> （这是已知行为，属于「调用方用错 API」。）
 >
 > ⚠️ **DI 地址（`1xxxx`）是只读的，不要写。**
 > 实测：`Write("10001", true)` 返回成功，但实际写的是**线圈 0**（DI 没变）。
-> 源码未改（待产品裁定）；请勿对 `1xxxx` 调用任何写 API。
+> 请勿对 `1xxxx` 调用任何写 API。
 
 ---
 
@@ -453,7 +443,7 @@ plc.Write(address, byte[]);
 | `地址解析失败: HR0` | 用了 Raw 前缀，但驱动是默认的 Modicon 模式 | 构造时传 `addressing: ModbusAddressingMode.Raw, defaultArea: "HR"`；或改用 `40001` |
 | S7 一直超时 | rack/slot 不对，或 PLC 未允许外部访问 | 试 `slot: 0`；在 TIA 里确认槽位并允许 PUT/GET |
 | `S7 WSTRING 容量…` | `Length` 按**字符数**，不是字节数 | WSTRING 的 `Length` 填字符数（见 [STRING.md](./STRING.md)） |
-| `授权失效：通信被拒绝` | 授权/免费版策略不允许该协议 | 配好授权文件；或先确认协议在免费白名单内 |
+| `授权失效：通信被拒绝` | 当前许可不允许该操作或协议 | 按 [`LICENSE`](../../LICENSE) 配置有效授权，或联系授权方 |
 | `XxxDriver 未连接` | 上次操作失败后连接被关闭 | 调 `ConnectServer()` 重连；只装 Driver 时**没有后台持续重连**（S7 驱动只会尝试一次） |
 | 读回的 float 是 `NaN` | 该地址从未写过值（PLC 里是随机/初值） | 先写一次再读，或忽略首帧 |
 | 中文写成 `?` | 用了 `Encoding.ASCII` | 改 `Encoding.UTF8`；或用 WSTRING |
@@ -462,7 +452,7 @@ plc.Write(address, byte[]);
 
 ## 九、其它协议怎么办
 
-本示例端到端实测了四种。`ZL.IotDriver` 覆盖 **64 个协议描述符**，常见族包括：
+本示例端到端实测了四种。`ZL.IotDriver` 覆盖 **70+ 个协议描述符**，常见族包括：
 
 | 类别 | 协议 |
 |---|---|
@@ -488,7 +478,7 @@ new 驱动 → ConnectServer() → ReadXxx() / Write() → ConnectClose()
 ## 十、下一步
 
 - 想直接用完整采集引擎（自动重连/缓存/批量/事件） → [GettingStarted](../GettingStarted)
-- 想看地址合并 300 → 6 → [`../BatchRead`](../BatchRead)
+- 想看地址合并 300 → 3 → [`../BatchRead`](../BatchRead)
 - 想看字符串布局与编码 → [`STRING.md`](./STRING.md)
 - 想看 OPC UA 双向 → [`../OpcUaClient`](../OpcUaClient) / [`../OpcUaServer`](../OpcUaServer)
 - 回到 [仓库首页](../../README.md) 按推荐顺序看

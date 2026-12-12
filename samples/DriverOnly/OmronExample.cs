@@ -57,9 +57,8 @@ internal static class OmronExample
         var wTotal = plc.Write("D2", 123456);
         var wTemp = plc.Write("D4", 42.5f);
 
-        // OmronFinsDriver 只提供 ReadString，没有 WriteString；
-        // 只装 ZL.IotDriver 时也不能用 ZL.IotEngine 的 WriteString 扩展
-        // ⇒ 字符串按原始字节写，长度由调用方补到字段宽度。
+        // OmronFinsDriver 的 WriteString 仅支持 Raw；这里按原始字节写，
+        // 长度由调用方补到字段宽度。
         var payload = new byte[8];
         Encoding.ASCII.GetBytes("HELLO").CopyTo(payload, 0);
         var wText = plc.WriteBytes("D10", payload);

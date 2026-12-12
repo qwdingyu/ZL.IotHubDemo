@@ -24,7 +24,7 @@ var live = args.Any(a => a.Equals("--live", StringComparison.OrdinalIgnoreCase))
 
 // 【2026-11-22 新增】**实测引擎规划出的真实块数**用的两个旋钮（不改变默认行为）
 //   --max-block-size N（默认 0 = 沿用 batchread.xml/引擎默认 220）
-//       用它可以对比"同一份点表、不同块大小"下引擎规划出的块数 ⇒ 验证 `docs/754` §二 的口径。
+//       用它可以对比"同一份点表、不同块大小"下引擎规划出的块数。
 //   --record-bytes N（默认 0 = 沿用原来的 float 标签）
 //       >0 时生成 N 字节的 `byte[]` 记录标签（`DB1.DBB{i*N}`）⇒ 复现"5000 工位 × 30 字节"场景。
 var maxBlockSize = int.TryParse(GetArg(args, "--max-block-size", "0"), out var mbs) ? mbs : 0;

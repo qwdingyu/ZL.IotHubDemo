@@ -233,7 +233,7 @@ var read = device.Read<short>("COUNT");          // DeviceResult<short>，失败
 ```bash
 # Windows PowerShell
 $env:ZL_DEMO_PROTOCOL="siemens-s7"     # 或 modbus-tcp / melsec-mc / omron-fins-tcp …
-$env:ZL_DEMO_IP="192.168.0.10"
+$env:ZL_DEMO_IP="192.0.2.10"
 $env:ZL_DEMO_PORT="102"                # S7=102, Modbus TCP=502, 三菱 MC=5000
 $env:ZL_DEMO_ADDRESS="DB1.DBW2"        # S7 例；Modbus 用 0（原生偏移）；三菱用 D100
 $env:ZL_DEMO_TYPE="short"              # short / int / float / bool / string
@@ -254,7 +254,7 @@ dotnet run -f net8.0-windows -- --headless 11
 - **高 DPI**：net8.0-windows 用 `SetHighDpiMode(PerMonitorV2)`，net48 用标准 `app.manifest`；
   两个 TFM 在 125% 下实测均为 DPI-Aware，避免位图拉伸发虚。
 - **线程**：本示例把设备打开/场景/写入放到线程池（`Task.Run`），日志用 `BeginInvoke` 回 UI。
-  既兼容 3.0.0 的 License 指纹死锁，也避免真实设备秒级超时卡界面；3.1.0 已修复死锁。
+  既避免首次初始化阻塞界面，也避免真实设备秒级超时卡界面。
 - **设计器**：`MainForm` / `TagWorkbenchControl` 都是标准 `X.cs + X.Designer.cs`；
   非 WinForm 目标由 csproj 排除 UI 文件，Designer 不需要 `#if`。
 - **代码量**：入门片段只有 10 行；场景文件额外包含日志/断言/CI 失败检测，

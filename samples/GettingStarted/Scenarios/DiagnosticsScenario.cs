@@ -73,7 +73,7 @@ public sealed class DiagnosticsScenario : IScenario
         // ── 2. 缓存 + 质量码：HMI 的正确读法（不产生 PLC IO）───────────────
         log(string.Empty);
         log("【2】缓存值 + 质量码（展示用，不产生 PLC IO）");
-        // 按 docs/840 §6.2：需要 A 层 API 时用 TryGetDevice **借**一个 IotDevice，
+        // 需要 A 层 API 时用 TryGetDevice **借**一个 IotDevice，
         //   ⚠️ 它是借用引用（生命周期归 fleet）：用完必须 Dispose（只退订 Watch，不释放设备），
         //   不得跨舰队生命周期缓存。
         if (!fleet.TryGetDevice("OPS-01", out var dev))
@@ -113,7 +113,7 @@ public sealed class DiagnosticsScenario : IScenario
             }
             finally
             {
-                dev.Dispose();   // 只退订 Watch，不释放底层设备（docs/840 §6.2）
+                dev.Dispose();   // 只退订 Watch，不释放底层设备
             }
         }
 

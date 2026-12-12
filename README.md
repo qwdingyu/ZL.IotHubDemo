@@ -6,8 +6,6 @@
 本仓库是官方示例，全部使用 **NuGet 3.1.0**（`PackageReference`，无 `ProjectReference`）；
 版本单一真源是根目录 [`Directory.Build.props`](./Directory.Build.props)，clone 后 `dotnet restore` 即可。
 
-> 📚 **API 参考**：<https://qwdingyu.github.io/ZL.IotHubDemo/api/>（由产品 XML 注释生成）。
-
 ---
 
 ## 第一次来：先跑 GettingStarted
@@ -57,7 +55,7 @@ Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headl
 | 变化上报，替代全量轮询 | GettingStarted `07`（`Watch` + 全局 `PlcNotificationHub`） |
 | 字符串/编码 | GettingStarted `08`（Raw/编码）；S7 STRING 看 [StringIO](./samples/StringIO) |
 | 类型化数组/连续区域 | GettingStarted `09`（真实 `short[]` 与分片区域往返） |
-| 接自己的真实 PLC | GettingStarted `10` + README「从虚拟切到真机」 |
+| 接自己的真实 PLC | GettingStarted `11` + README「从虚拟切到真机」 |
 | Modbus 地址/站号/双区 | [Modbus](./samples/Modbus) |
 | 业务壳/Overrun/启动门禁 | [Advanced](./samples/Advanced) |
 | 只装驱动，不装引擎 | [DriverOnly](./samples/DriverOnly) |
@@ -102,25 +100,9 @@ else            Console.WriteLine($"{r.Kind}: {r.Message}");
 
 ---
 
-## Linux / 容器的指纹权限
+## 授权
 
-部分 Linux 容器 / GitHub runner 的 `/sys/class/dmi/id/product_uuid` 是 root-only，
-`ZL.License` 读取时会抛 `UnauthorizedAccessException`。二选一：
-
-```bash
-sudo chmod a+r /sys/class/dmi/id/product_uuid
-# 或：让该路径不可读，指纹回退到 /etc/machine-id
-sudo mount --bind /dev/null /sys/class/dmi/id/product_uuid
-```
-
-公开仓 CI 已带该处理；这不是授权绕过，只是让容器能读到稳定机器标识。
-
----
-
-## 授权与深入文档
-
-- **免费版：≤10 台设备、协议全开**，可直接用于生产验证；超过 10 台需正式设备授权。
+- 评估、开发与测试按许可使用；生产或商业用途需获得有效授权，具体以 [`LICENSE`](./LICENSE) 为准。
 - 授权咨询：微信 `qwdingyu`。
-- 门面选型：主仓 `docs/840`；815 规划与验收：`docs/815`；已知遗留：`docs/842`。
 - 每个工程自己的 README 都保留"跑 / 你会看到 / 关键代码 / 坑 / 下一步"，
   深挖的性能数据与协议语义放在对应样本，不再堆到根 README。

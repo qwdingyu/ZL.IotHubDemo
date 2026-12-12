@@ -176,8 +176,7 @@ public partial class TagWorkbenchControl : UserControl
     /// <summary>
     /// 打开一份单设备配置（XML/JSON）并绑定；失败时保留当前设备。
     /// <para>
-    /// ⚠️ 内部用线程池打开：3.0.0 的 ZL.License 首次取指纹是 WMI sync-over-async，
-    /// 在 UI 线程上会死锁（3.0.1 换成注册表后不再需要，但线程池对真实设备也更好）。
+    /// ⚠️ 内部用线程池打开，避免首次初始化或真实设备连接阻塞 UI。
     /// </para>
     /// </summary>
     public async Task OpenConfigAsync(string path)
@@ -438,8 +437,7 @@ public partial class TagWorkbenchControl : UserControl
         try
         {
             // T=object：写入值已是点表的真实类型；读回比对由门面内置（Matched）。
-            // ⚠️ 放线程池执行：3.0.0 的授权门首次初始化是 WMI sync-over-async（UI 线程会死锁），
-            //    且真实设备写入可能阻塞数秒。
+            // ⚠️ 放线程池执行：避免首次初始化或真实设备秒级写入阻塞 UI。
             var result = await Task.Run(() => device.WriteAndVerifyAsync<object>(row.Id, converted))
                 .ConfigureAwait(true);
 
