@@ -1,0 +1,46 @@
+{
+  "ConfigPath": "device.xml",
+  "DeviceId": "PROBE-CI",
+  "Connected": false,
+  "Error": null,
+  "StartedAt": "2026-12-12T05:58:17.4043493Z",
+  "FinishedAt": "2026-12-12T05:58:17.5012786Z",
+  "Offline": {
+    "IsSuccess": true,
+    "DeviceId": "PROBE-CI",
+    "TagFilePath": "device.xml",
+    "TagCount": 2,
+    "EnabledTagCount": 2,
+    "MTagCount": 2,
+    "UiEventCount": 4,
+    "TriggerEventCount": 4,
+    "NotificationEventCount": 2,
+    "ConnectionEventCount": 0,
+    "CollectionVerified": true,
+    "Warnings": [],
+    "MonitorChangedTagIds": [
+      "COUNT",
+      "TEMP"
+    ],
+    "HeartbeatWriteCount": 0,
+    "ReadyOkWriteCount": 0,
+    "StartedAt": "2026-12-12T05:58:17.4207387Z",
+    "FinishedAt": "2026-12-12T05:58:17.5012312Z",
+    "DurationMs": 80.495,
+    "ChangedTagIds": [
+      "COUNT",
+      "TEMP"
+    ],
+    "TriggerTagIds": [
+      "COUNT",
+      "TEMP"
+    ],
+    "NotificationDeviceIds": [
+      "PROBE-CI"
+    ],
+    "Errors": []
+  },
+  "Tags": [],
+  "Warnings": [],
+  "IsSuccess": false
+}

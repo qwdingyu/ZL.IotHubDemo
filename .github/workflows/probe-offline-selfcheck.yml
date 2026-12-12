@@ -37,14 +37,27 @@ jobs:
   assert-results:
     needs: [valid-config, invalid-config]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Assert positive and negative results
         shell: bash
         env:
           VALID_PASSED: ${{ needs.valid-config.outputs.passed }}
+          VALID_RAN: ${{ needs.valid-config.outputs.ran }}
           INVALID_PASSED: ${{ needs.invalid-config.outputs.passed }}
+          INVALID_RAN: ${{ needs.invalid-config.outputs.ran }}
         run: |
-          echo "valid-config passed=${VALID_PASSED}; invalid-config passed=${INVALID_PASSED}"
+          echo "valid-config passed=${VALID_PASSED} ran=${VALID_RAN}; invalid-config passed=${INVALID_PASSED} ran=${INVALID_RAN}"
+          # 先断言"探测真的跑了"：否则路径守卫 exit 2 / checkout 失败会让
+          # invalid 的 passed=false 看起来像是"负例通过"，掩盖流程自身的问题。
+          if [ "$VALID_RAN" != "true" ]; then
+            echo "::error::valid configuration probe never ran (workflow problem, not a config problem)"
+            exit 1
+          fi
+          if [ "$INVALID_RAN" != "true" ]; then
+            echo "::error::invalid configuration probe never ran (workflow problem, not a config problem)"
+            exit 1
+          fi
           if [ "$VALID_PASSED" != "true" ]; then
             echo "::error::valid configuration must pass offline validation"
             exit 1

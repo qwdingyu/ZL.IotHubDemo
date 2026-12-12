@@ -1,0 +1,11 @@
+{
+  // 固定 SDK 大版本，避免 runner 上同时装了 .NET 10/11 时构建行为在无告警的情况下漂移。
+  // rollForward=latestFeature：只在本 major.minor（8.0）内取最高的 feature band + patch，
+  // 例如装的是 8.0.428 就用 8.0.428，绝不跳到 10.x/11.x。
+  // 代价：本机必须装 8.0.x SDK，否则 `dotnet` 直接报 "A compatible .NET SDK was not found"。
+  "sdk": {
+    "version": "8.0.100",
+    "rollForward": "latestFeature",
+    "allowPrerelease": false
+  }
+}

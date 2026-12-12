@@ -14,6 +14,8 @@ jobs:
   # 入门路径必须先于任何仿真器步骤执行；仿真器在 nightly job。
   build-and-run:
     runs-on: ubuntu-latest
+    # 实测正常 47s。默认 360 分钟一旦卡住会白烧额度且日志只显示"还在跑"。
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
@@ -71,6 +73,8 @@ jobs:
   # ── Windows：WinForm 目标编译 + headless 运行 ────────────────────────────
   build-winforms:
     runs-on: windows-latest
+    # 实测正常 78s（Windows runner 启动慢于 Linux）。默认 360 分钟过于宽松。
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
@@ -92,6 +96,9 @@ jobs:
   nightly-real-sim:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    # 起 6 个 plcsim --stay-alive 并有等待循环；卡住（仿真器未起/进程未退）时
+    # 默认 360 分钟会白烧额度。20 分钟足够正常跑完，超时即判定挂死。
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 

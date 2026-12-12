@@ -6,6 +6,12 @@ on:
       passed:
         description: Whether the offline probe command succeeded.
         value: ${{ jobs.validate.outputs.passed }}
+      ran:
+        description: >-
+          Whether the probe step actually executed (false when skipped, e.g. the
+          config path guard exited 2 or checkout/setup failed). Lets callers tell
+          "probe ran and failed" from "probe never ran".
+        value: ${{ jobs.validate.outputs.ran }}
     inputs:
       config:
         description: Repository-relative XML/JSON device configuration path.
@@ -38,8 +44,14 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    # 实测正常 17-21s（含 checkout + setup-dotnet + tool install）。
+    # 必须加在这里而非调用方：reusable workflow 调用 job 不允许 timeout-minutes。
+    timeout-minutes: 10
     outputs:
       passed: ${{ steps.probe.outcome == 'success' }}
+      # outcome 为 skipped 说明前面某步已失败（路径守卫 exit 2 / checkout / setup-dotnet），
+      # Probe 根本没跑。仅凭 passed=false 无法区分"探测失败"与"流程自身坏了"。
+      ran: ${{ steps.probe.outcome != 'skipped' }}
     steps:
       - name: Checkout caller repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09

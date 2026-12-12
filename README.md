@@ -126,6 +126,19 @@ jobs:
 完整示例见 [`samples/ProbeOffline/caller.yml`](./samples/ProbeOffline/caller.yml)。
 本仓的 [`probe-offline-selfcheck.yml`](./.github/workflows/probe-offline-selfcheck.yml) 同时运行合法与非法配置：
 合法配置必须返回 `passed=true`，非法配置必须以 `fail-on-error: false` 调用并返回 `passed=false`，任一项不符即让自检失败。
+自检还会断言 `ran=true`：若探测步骤根本没执行（路径守卫退出 2、checkout 或 setup 失败），
+`passed` 同样会是 `false`，仅凭它无法区分"配置有问题"与"工作流自己坏了"。
+
+样例输入与输出可直接对比，不必先安装工具：
+
+- [`samples/ProbeOffline/device.xml`](./samples/ProbeOffline/device.xml)：合法 S7 配置
+- [`samples/ProbeOffline/invalid-device.xml`](./samples/ProbeOffline/invalid-device.xml)：未知 `DataTypeCode` 的非法配置
+- [`samples/ProbeOffline/sample-report/`](./samples/ProbeOffline/sample-report/)：上述合法配置生成的 `report.md` 与 `report.json`
+
+> 读样例 JSON 时注意：`--no-live`（纯离线）下顶层 `IsSuccess` 恒为 `false`，
+> 因为该字段要求设备已连接。离线是否通过请看 `Offline.IsSuccess`，CLI 退出码也以它为准。
+> 这不是缺陷，是刻意区分"离线点表可解析"与"设备连得上"。
+
 报告默认脱敏，但 `--redact` 不处理 TagId、Address、DeviceId；对外 artifact 前仍需确认点表可以分享。
 
 ---
