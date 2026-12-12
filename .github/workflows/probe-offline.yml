@@ -90,8 +90,13 @@ jobs:
           zl-iot-probe --config "$CONFIG_PATH" --no-live --redact \
             --out probe-report/report.md --json probe-report/report.json
 
+      # 只在 Probe 真的跑起来之后才上传：
+      #   outcome 在 continue-on-error 生效前取值，故 fail-on-error=false 且 Probe 失败时仍是 failure；
+      #   只接受 success/failure（白名单），排除"前面的步骤就失败了（如路径守卫 exit 2）"的 skipped
+      #   与 cancelled —— 那时 probe-report/ 根本没被创建，always() 照跑会让
+      #   if-no-files-found: error 报出第二条误导性错误，掩盖真正的失败原因。
       - name: Upload report
-        if: ${{ always() && inputs.upload-report }}
+        if: ${{ !cancelled() && inputs.upload-report && (steps.probe.outcome == 'success' || steps.probe.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ inputs.artifact-name }}

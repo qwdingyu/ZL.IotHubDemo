@@ -1,8 +1,24 @@
 name: Probe workflow self-check
 
+# 本仓从不使用 PR（gh pr list --state all 为空），只挂 pull_request 时该守卫等于永不自动执行。
+# 因此把 push 也纳入，但用 paths 限定：只有 Probe workflow 或样例变化才触发，避免每次提交都跑。
 on:
+  push:
+    branches: [ main ]
+    paths:
+      - .github/workflows/probe-offline.yml
+      - .github/workflows/probe-offline-selfcheck.yml
+      - samples/ProbeOffline/**
   pull_request:
+    paths:
+      - .github/workflows/probe-offline.yml
+      - .github/workflows/probe-offline-selfcheck.yml
+      - samples/ProbeOffline/**
   workflow_dispatch:
+
+# 与 reusable workflow 的 contents: read 对齐；assert 步骤不需要任何写权限。
+permissions:
+  contents: read
 
 jobs:
   valid-config:
