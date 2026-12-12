@@ -7,21 +7,13 @@
 ## 跑
 
 ```bash
-cd samples/GettingStarted
-dotnet run -f net8.0-windows        # Windows：图形引导页（需 .NET 8 桌面运行时）
-dotnet run -f net48                 # 老工控机：WinForm 同款（Win10/11 自带 .NET Framework 4.8）
+dotnet run --project samples/GettingStarted -f net8.0-windows
 ```
 
-> 已适配高 DPI（125% 实测）：net8.0-windows 用 `SetHighDpiMode(PerMonitorV2)`，
-> net48 用标准 `app.manifest`；两个 TFM 实测均为 DPI-Aware，避免位图拉伸发虚。
+老工控机（无 .NET 8 桌面运行时）把 `-f net8.0-windows` 换成 `-f net48`；
+Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headless`。
 
-Linux / CI / 无界面环境：
-
-```bash
-dotnet run -f net8.0                # 自动以 headless 跑全部场景
-dotnet run -f net8.0 -- --headless 01   # 只跑标题含 "01" 的场景
-dotnet run -f net8.0 -- --help          # 列出全部场景
-```
+> **第一次来：先点左侧 `01 Hello`，再到右上交互区选 `COUNT`、改个值、点「写入并读回」。**
 
 ---
 
@@ -53,11 +45,6 @@ dotnet run -f net8.0 -- --help          # 列出全部场景
 > 纯 WinForms、无第三方依赖，Visual Studio 设计器可直接打开），不假设协议：
 > virtual / S7 / Modbus / OPC UA 都用同一套标签语义。
 
-> ⚠️ **WinForm 线程注意**：3.0.0 的 `ZL.License` 首次取指纹走 WMI，UI 线程直接
-> `IotDevice.Open` 会死锁；**3.1.0 已修复并实测**（net8 UI 线程 Open **118ms**、
-> net48 **258ms**，均正常连接/读取）。本示例仍把设备操作放到线程池（`Task.Run`）——
-> 不仅兼容旧版本，也避免真实设备秒级超时卡住界面；日志用 `BeginInvoke` 回 UI 线程。
-
 ---
 
 ## 你会看到
@@ -68,45 +55,48 @@ dotnet run -f net8.0 -- --help          # 列出全部场景
 写入 12345 → 读回 12345
 ✅ 一致：地址 / 类型 / 端序都对
 
-02 批量合并：300 点 → 几个块
+02 批量合并：300 点 → 3 块
 点位总数    : 300
 合并后块数  : 3
 请求数减少  : 99.00%
 
-03 坏点隔离：一个坏点不拖垮整块
+03 坏点隔离：好点照常
 隔离点数：1
   🔴 BAD_1 已被隔离，不再拖慢采集
   ✅ GOOD_1   值=0   质量=Good
   ✅ GOOD_2   值=0   质量=Good
 ✅ 坏点被隔离，好点照常采
 
-04 配置文件装载：不改代码换设备
+04 配置文件：改配置不改代码
 装载结果：点表 2 个点位 —— COUNT、TEMP
 ✅ 从文件装载的设备可正常读写
 
-05 多设备舰队：一台坏不拖垮其余
+05 多设备舰队：故障隔离
   ✅ PLC-01 连接成功 / 🔴 PLC-04 连接失败
 ✅ 3 台正常 + 1 台故障，故障未扩散
 
-06 诊断与运维：失败有原因、上线可取证
+06 诊断与运维
   ReadAsync(不存在) = 成功=False 分类=ArgumentError
   TryGetCached(SETPOINT) = 值=42 质量=Good
 ✅ 可判别读 / 质量码 / 诊断快照 / 运行时增删 全部走通
 
-07 变化上报：只在值变了才通知
+07 变化上报：值变才通知
   两次相同值只通知 1 次（COUNTER=100），改值再通知 1 次（COUNTER=200）
-✅ 写相同值不通知、写不同值才通知
+✅ 写相同值不重复通知、写不同值才通知
 
-08 字符串与编码：为什么读出来是乱码
+08 字符串与编码
   坑 1：GBK(936) 在 .NET 8 上默认不可用
   坑 2：Encoding.Default 跨 TFM 不一致
 ✅ 编码一致时，写入与读回逐字符相同
 
-09 数组读写：一段连续值一次拿回
+09 数组与区域读写
 ✅ 8 个元素全部一致
 
-10 进场前自检：离线校验 + 活体探测
+10 进场前自检
 ✅ 进场前自检通过：离线校验 + 活体探测 2/2（全程未写设备）
+
+11 接真实设备（未配置环境变量时）
+未设置 ZL_DEMO_PROTOCOL ⇒ 本场景只做引导，不连接设备。
 ```
 
 ### 十一个场景各回答什么问题（01–10 零依赖，11 需真机）
@@ -256,6 +246,20 @@ dotnet run -f net8.0-windows -- --headless 11
 
 连不上时 **不要猜**——看 `LastError`，它会给出端点、协议和该查的三件事。
 想先验证代码路径，把 `Protocol` 改回 `virtual` 即可（场景 01）。
+
+---
+
+## 维护者说明（读代码前再看）
+
+- **高 DPI**：net8.0-windows 用 `SetHighDpiMode(PerMonitorV2)`，net48 用标准 `app.manifest`；
+  两个 TFM 在 125% 下实测均为 DPI-Aware，避免位图拉伸发虚。
+- **线程**：本示例把设备打开/场景/写入放到线程池（`Task.Run`），日志用 `BeginInvoke` 回 UI。
+  既兼容 3.0.0 的 License 指纹死锁，也避免真实设备秒级超时卡界面；3.1.0 已修复死锁。
+- **设计器**：`MainForm` / `TagWorkbenchControl` 都是标准 `X.cs + X.Designer.cs`；
+  非 WinForm 目标由 csproj 排除 UI 文件，Designer 不需要 `#if`。
+- **代码量**：入门片段只有 10 行；场景文件额外包含日志/断言/CI 失败检测，
+  不是要求客户照抄。GettingStarted 当前约 2.9k 行（含 Designer/注释），其中工作台约 940 行，
+  公共入口只有 `Bind` / `UseSandbox` / `Unbind` / `OpenConfigAsync` / `ShowStatus` 几个方法。
 
 ---
 

@@ -10,6 +10,8 @@ namespace ZL.IotHub.Sample.GettingStarted.Scenarios;
 /// <para>
 /// 这是最短的一条完整链路，回答"这东西怎么用"。整个核心逻辑只有 5 行；
 /// 用 `Protocol = "virtual"` 接进程内虚拟 PLC ⇒ **不需要仿真器、不需要真机**。
+/// 客户只需写 README 的 **10 行**；本文件额外包含演示日志、连接检查和断言（CI 需要），
+/// 不是要求客户照抄全部 80 多行。
 /// </para>
 /// <para>
 /// ⚠️ 想把同一段代码指向真实设备：只改两处——

@@ -13,11 +13,11 @@
 ## 第一次来：先跑 GettingStarted
 
 ```bash
-cd samples/GettingStarted
-dotnet run -f net8.0-windows        # Windows：图形引导页（需 .NET 8 桌面运行时）
-dotnet run -f net48                 # 老工控机：WinForm 同款（Win10/11 自带 .NET Framework 4.8）
-dotnet run -f net8.0 -- --headless   # Linux / CI / 无界面环境
+dotnet run --project samples/GettingStarted -f net8.0-windows
 ```
+
+老工控机（无 .NET 8 桌面运行时）把 `-f net8.0-windows` 换成 `-f net48`；
+Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headless`。
 
 - **左侧 11 个场景按钮**，右侧**上交互、下日志**；
 - **01–10 零外部依赖**（进程内 VirtualPlc，不用 PLC/仿真器），11 演示从虚拟切真机；
@@ -32,7 +32,7 @@ dotnet run -f net8.0 -- --headless   # Linux / CI / 无界面环境
 
 | 工程 | 适合谁 | 核心价值 |
 |---|---|---|
-| **[GettingStarted](./samples/GettingStarted)** ⭐ | 第一次接触类库的客户 | 一个窗口跑完 hello / 批量 / 坏点 / 配置 / 舰队 / 诊断 / 事件 / 字符串 / 数组 / 真机；附可复用点表工作台 |
+| **[GettingStarted](./samples/GettingStarted)** ⭐ | 第一次接触类库的客户 | 一个窗口跑完 hello / 批量 / 坏点 / 配置 / 舰队 / 诊断 / 事件 / 字符串 / 数组 / 进场前自检 / 真机；附可复用点表工作台 |
 | **[StringIO](./samples/StringIO)** | 被中文/编码/S7 STRING 折磨过的现场 | 真实 S7 STRING 写读、容量、2 字节头、GBK/UTF-8 跨 TFM 差异 |
 | **[BatchRead](./samples/BatchRead)** | 做性能调优/验收的集成商 | `--live` 连接后重规划、`--record-bytes`、`--max-block-size`，附 5000×30 字节实测表 |
 | **[Modbus](./samples/Modbus)** | Modbus 现场 | 线圈/寄存器同址不同区、站号、寻址模式、地址写法 |
