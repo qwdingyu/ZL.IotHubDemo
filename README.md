@@ -19,10 +19,10 @@ dotnet run --project samples/GettingStarted -f net8.0-windows
 老工控机（无 .NET 8 桌面运行时）把 `-f net8.0-windows` 换成 `-f net48`；
 Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headless`。
 
-- **左侧 11 个场景按钮**，右侧**上交互、下日志**；
-- **01–10 零外部依赖**（进程内 VirtualPlc，不用 PLC/仿真器），11 演示从虚拟切真机；
+- **左侧 4 个选项卡、13 个场景**，右侧**上交互、下日志**；
+- **01–10 零外部依赖**（进程内 VirtualPlc，不用 PLC/仿真器），11 演示从虚拟切真机，12–13 需外部仿真器；
 - 上方**点表工作台**可看值/质量/时间、写入并自动读回比对，也可打开真实 XML/JSON 配置；
-- 已适配高 DPI；`MainForm` / `TagWorkbenchControl` 均为标准 `Designer.cs`，设计器可直接打开。
+- 已适配高 DPI（net48 / net8 在 125% 下窗口几何一致）；`MainForm` / `TagWorkbenchControl` 均为标准 `Designer.cs`，设计器可直接打开。
 
 > 只想先看"它凭什么快"？跑 `GettingStarted --headless 02`：300 点 → 3 块，请求数减少 99%。
 
@@ -32,7 +32,7 @@ Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headl
 
 | 工程 | 适合谁 | 核心价值 |
 |---|---|---|
-| **[GettingStarted](./samples/GettingStarted)** ⭐ | 第一次接触类库的客户 | 一个窗口跑完 hello / 批量 / 坏点 / 配置 / 舰队 / 诊断 / 事件 / 字符串 / 数组 / 进场前自检 / 真机；附可复用点表工作台 |
+| **[GettingStarted](./samples/GettingStarted)** ⭐ | 第一次接触类库的客户 | 一个窗口跑完 hello / 批量 / 坏点 / 配置 / 舰队 / 诊断 / 事件 / 字符串 / 数组 / 进场前自检 / 真机 / 电表计量 / BACnet 楼控；附可复用点表工作台 |
 | **[StringIO](./samples/StringIO)** | 被中文/编码/S7 STRING 折磨过的现场 | 真实 S7 STRING 写读、容量、2 字节头、GBK/UTF-8 跨 TFM 差异 |
 | **[BatchRead](./samples/BatchRead)** | 做性能调优/验收的集成商 | `--live` 连接后重规划、`--record-bytes`、`--max-block-size`，附 5000×30 字节实测表 |
 | **[Modbus](./samples/Modbus)** | Modbus 现场 | 线圈/寄存器同址不同区、站号、寻址模式、地址写法 |
@@ -57,7 +57,9 @@ Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headl
 | 变化上报，替代全量轮询 | GettingStarted `07`（`Watch` + 全局 `PlcNotificationHub`） |
 | 字符串/编码 | GettingStarted `08`（Raw/编码）；S7 STRING 看 [StringIO](./samples/StringIO) |
 | 类型化数组/连续区域 | GettingStarted `09`（真实 `short[]` 与分片区域往返） |
-| 接自己的真实 PLC | GettingStarted `10` + README「从虚拟切到真机」 |
+| 接自己的真实 PLC | GettingStarted `11` + README「从虚拟切到真机」 |
+| 电表计量（DL/T645：BCD / DI / 小数位） | GettingStarted `12`（需 TCP 2010 仿真器，只读） |
+| 楼控 BACnet/IP（对象属性读写） | GettingStarted `13`（需 UDP 47808 仿真器） |
 | Modbus 地址/站号/双区 | [Modbus](./samples/Modbus) |
 | 业务壳/Overrun/启动门禁 | [Advanced](./samples/Advanced) |
 | 只装驱动，不装引擎 | [DriverOnly](./samples/DriverOnly) |

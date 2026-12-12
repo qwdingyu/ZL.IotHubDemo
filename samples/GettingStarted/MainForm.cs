@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -38,34 +39,98 @@ internal sealed partial class MainForm : Form
         // 设计器约定：构造函数第一件事就是 InitializeComponent()（布局全在 Designer.cs）
         InitializeComponent();
 
+#if NETFRAMEWORK
+        ApplyHighDpiScalingOnNetFramework();
+#endif
+
         // 关窗时先取消正在跑的场景；Disposed 再兜底（幂等）。
         FormClosing += (_, __) => { _closing = true; CancelRunningScenario(); };
         Disposed += (_, __) => { CancelRunningScenario(); DisposeSandbox(); };
     }
 
+    /// <summary>设计基线：与 <c>MainForm.Designer.cs</c> 的 <c>AutoScaleDimensions</c> 保持一致（96 DPI 行高 15）。</summary>
+    private static readonly SizeF DesignAutoScaleDimensions = new SizeF(7F, 15F);
+
+    /// <summary>
+    /// .NET Framework + DPI 感知（app.manifest）下的高 DPI 缩放；96 DPI 或 .NET 8 上不执行任何操作。
+    /// <para>
+    /// 实测（125%，2026-12-12）：Framework 在 <c>InitializeComponent</c> 里赋 <c>AutoScaleMode=Font</c> 与
+    /// <c>Font</c> 时，会把设计基线 (7,15) 改写成"当前字体度量"(8,20)，且再赋 (7,15) 也会被钳回 (8,20)
+    /// ⇒ 自动缩放永远不触发 ⇒ 窗口保持 1000×640 而字体已按 DPI 放大 ⇒ 控件变挤、按钮文字被截。
+    /// .NET 8 没有这个行为（会正常缩放到 1140×838）。
+    /// </para>
+    /// <para>
+    /// 做法：按"当前字体度量 / 设计基线"显式缩放一次，得到与 .NET 8 相同的几何（实测 1140×838）。
+    /// 只在 .NET Framework 编译，避免影响 .NET 8 已正确的路径。
+    /// </para>
+    /// </summary>
+#if NETFRAMEWORK
+    private void ApplyHighDpiScalingOnNetFramework()
+    {
+        var current = CurrentAutoScaleDimensions;
+        if (current.IsEmpty || current == DesignAutoScaleDimensions) return;
+        Scale(new SizeF(
+            current.Width / DesignAutoScaleDimensions.Width,
+            current.Height / DesignAutoScaleDimensions.Height));
+    }
+#endif
+
     /// <summary>
     /// 场景按钮是"内容"（由 ScenarioCatalog 决定），在 OnLoad 里创建：
-    /// 容器/布局在 Designer 中声明；设计器打开时不会出现一批不可序列化的运行时按钮。
+    /// 选项卡/页面/容器在 Designer 中声明；设计器打开时不会出现不可序列化的运行时按钮。
     /// </summary>
-    private void BuildScenarioButtons()
+    private void BuildScenarioMenu()
     {
-        if (_buttonPanel.Controls.Count > 0) return;   // OnLoad 只跑一次，这里防御式幂等
+        if (_basicsPanel.Controls.Count > 0) return;   // OnLoad 只跑一次，这里防御式幂等
+        var panels = new Dictionary<ScenarioCategory, FlowLayoutPanel>
+        {
+            [ScenarioCategory.Basics] = _basicsPanel,
+            [ScenarioCategory.Engine] = _enginePanel,
+            [ScenarioCategory.Operations] = _operationsPanel,
+            [ScenarioCategory.Industry] = _industryPanel,
+        };
+
+        foreach (var panel in panels.Values)
+            panel.Resize += (_, __) => ResizeScenarioButtons(panel);
+
+        // 运行时创建的按钮不经过 Designer 的自动缩放 ⇒ 高度/内边距随字体行高缩放：
+        // 设计行高 15（96 DPI）；两行文字（如「需仿真器」）在 125% / 150% 下也不会被截断。
+        var lineHeight = Math.Max(1, Font.Height);
+        int buttonHeight = Math.Max(46, (int)Math.Round(46 * lineHeight / 15f));
+        int buttonPadding = Math.Max(8, (int)Math.Round(8 * lineHeight / 15f));
+
         foreach (var scenario in ScenarioCatalog.All)
         {
+            var requirement = scenario.RequiresSimulator ? "\n需仿真器"
+                : scenario.RequiresRealDevice ? "\n需真机" : string.Empty;
+            var panel = panels[scenario.Category];
             var btn = new Button
             {
-                Text = scenario.Title + (scenario.RequiresRealDevice ? "  (需真机)" : string.Empty),
-                Width = _buttonPanel.Width - 28,
-                Height = 46,
+                Text = scenario.Title + requirement,
+                Width = 100,
+                Height = buttonHeight,
                 TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(8, 0, 0, 0),
+                Padding = new Padding(buttonPadding, 0, 0, 0),
                 Tag = scenario,
             };
             // ToolTip 里放"这个场景回答什么问题"——按钮本身保持简短。
             _toolTip.SetToolTip(btn, scenario.Description);
             btn.Click += async (_, __) => await RunScenarioAsync(scenario).ConfigureAwait(true);
-            _buttonPanel.Controls.Add(btn);
+            panel.Controls.Add(btn);
         }
+
+        foreach (var panel in panels.Values)
+            ResizeScenarioButtons(panel);
+    }
+
+    /// <summary>TabPage 完成布局后按钮才拿到最终宽度；仅调整尺寸，不改变场景内容。</summary>
+    private static void ResizeScenarioButtons(FlowLayoutPanel panel)
+    {
+        // 用面板的实际内区宽度（已扣除随 DPI 缩放的内边距），任何缩放下都不会出现横向滚动条。
+        int width = Math.Max(100, panel.ClientSize.Width - panel.Padding.Horizontal);
+        foreach (Control control in panel.Controls)
+            if (control is Button button)
+                button.Width = width;
     }
 
     private void OnClearClick(object sender, EventArgs e) => _output.Clear();
@@ -77,13 +142,14 @@ internal sealed partial class MainForm : Form
     {
         base.OnLoad(e);
 
-        BuildScenarioButtons();
+        BuildScenarioMenu();
 
         // ⚠️ **必须在后台线程打开设备**（3.0.0 的一个已知产品缺陷）：
         //   ZL.License 首次取机器指纹走 WMI 的 sync-over-async，在 WinForm UI 线程上会死锁
         //   （dotnet-stack 实测栈：MachineFingerprint.GetCurrent → TaskAwaiter.GetResult）。
         //   线程池上没有 SynchronizationContext ⇒ 不死锁（首次约 1–3 秒）。
-        //   3.0.1 已把 WMI 换成注册表/固件表（同步、毫秒级），届时此约束自然消失。
+        //   3.1.0 已把 WMI 换成注册表/固件表（同步、毫秒级），此约束自然消失；
+        //   仍保留 Task.Run，避免真实设备秒级超时卡界面。
         //   沙箱设备只创建一次，生命周期归本窗体；场景里的设备仍由各场景 using 自行释放。
         _workbench.ShowStatus("正在准备演示设备（首次会取机器指纹，约 1–3 秒）…");
         try

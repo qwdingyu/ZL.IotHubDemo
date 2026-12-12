@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using ZL.IotAbstraction.Abstractions;
@@ -58,6 +59,8 @@ public partial class TagWorkbenchControl : UserControl
     // 输入框"最近一次由程序同步进去的值"：只有它没被用户改过时才允许后续自动同步，
     // 否则会覆盖用户正在输入的内容。
     private string _syncedValue = string.Empty;
+    // 非 Application.Run 宿主里为本控件补建的 WinForms 同步上下文（见 EnsureUiContext）。
+    private SynchronizationContext _uiContext;
 
     /// <summary>状态行语义（只影响颜色，不影响逻辑）。</summary>
     public enum WorkbenchStatus
@@ -129,6 +132,8 @@ public partial class TagWorkbenchControl : UserControl
         if (!takeOwnership) _currentConfigPath = null;   // 借用的设备不参与"同文件重载"判断
         _deviceLabel.Text = "交互区 · " + (caption ?? "设备") + $"（{_rows.Count} 点" +
                             (device.IsConnected ? "）" : " · 未连接）");
+        // 窄窗口下标题会以省略号收尾（AutoEllipsis）：悬停看全，避免"被省略就不知道绑的是谁"。
+        _statusTip.SetToolTip(_deviceLabel, _deviceLabel.Text);
 
         _timer.Enabled = _autoRefresh.Checked;
         // 绑定时全量填一次（5000 点实测 ~190ms，一次性）；之后 1s tick 只刷可见行，避免大表卡 UI
@@ -164,6 +169,7 @@ public partial class TagWorkbenchControl : UserControl
         _selected = null;
         _rows.Clear();
         _deviceLabel.Text = "交互区 · 未绑定设备";
+        _statusTip.SetToolTip(_deviceLabel, _deviceLabel.Text);
         _selectedLabel.Text = "（未选中点位）";
         _valueBox.Clear();
         _syncedValue = string.Empty;
@@ -182,6 +188,7 @@ public partial class TagWorkbenchControl : UserControl
     /// </summary>
     public async Task OpenConfigAsync(string path)
     {
+        EnsureUiContext();
         if (_busy) { ShowStatus("正在读写，稍后再切换设备", WorkbenchStatus.Error); return; }
         if (string.IsNullOrWhiteSpace(path)) { ShowStatus("❌ 配置文件路径为空", WorkbenchStatus.Error); return; }
 
@@ -259,8 +266,24 @@ public partial class TagWorkbenchControl : UserControl
         {
             WorkbenchStatus.Success => Color.SeaGreen,
             WorkbenchStatus.Error => Color.Firebrick,
-            _ => Color.DimGray,
+            _ => SystemColors.ControlText,
         };
+    }
+
+    /// <summary>
+    /// 保证本控件异步入口在 <c>await</c> 之后回到 UI 线程。
+    /// <para>
+    /// 标准宿主（<c>Application.Run</c>）里本方法是空操作：WinForms 已在 UI 线程装好同步上下文。
+    /// 但用 <c>Application.DoEvents</c> 驱动的程序里，首个 <c>DoEvents</c> 返回后该上下文会被卸载
+    /// ⇒ <c>ConfigureAwait(true)</c> 让续体落在线程池 ⇒ 跨线程改 Label / ToolTip；
+    /// 关窗时 UI 线程与该线程池线程在 ToolTip 上互相等待（2026-12-12 线程栈实测死锁）。
+    /// </para>
+    /// </summary>
+    private void EnsureUiContext()
+    {
+        if (InvokeRequired || SynchronizationContext.Current is WindowsFormsSynchronizationContext) return;
+        _uiContext ??= new WindowsFormsSynchronizationContext();
+        SynchronizationContext.SetSynchronizationContext(_uiContext);
     }
 
     private void OnUseSandboxClick(object sender, EventArgs e)
@@ -344,6 +367,7 @@ public partial class TagWorkbenchControl : UserControl
 
     private async void OnReadClick(object sender, EventArgs e)
     {
+        EnsureUiContext();
         var device = _device;
         var row = _selected;
         if (_busy || device == null || row == null) return;
@@ -374,6 +398,7 @@ public partial class TagWorkbenchControl : UserControl
 
     private async void OnWriteClick(object sender, EventArgs e)
     {
+        EnsureUiContext();
         var device = _device;
         var row = _selected;
         if (_busy || device == null || row == null) return;

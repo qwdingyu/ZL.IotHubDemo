@@ -1,6 +1,6 @@
 # GettingStarted —— 从这里开始
 
-> 一句话：**不需要 PLC、不需要仿真器**，点开就有一个窗口：左边选场景、上边动手读写、下边看输出。
+> 一句话：**打开就有一个窗口：左边选场景、上边动手读写、下边看输出；01–10 不需要 PLC 或仿真器。**
 
 ---
 
@@ -13,7 +13,9 @@ dotnet run --project samples/GettingStarted -f net8.0-windows
 老工控机（无 .NET 8 桌面运行时）把 `-f net8.0-windows` 换成 `-f net48`；
 Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headless`。
 
-> **第一次来：先点左侧 `01 Hello`，再到右上交互区选 `COUNT`、改个值、点「写入并读回」。**
+> **第一次来：先点左侧 `入门` 选项卡的 `01 Hello`，再到右上交互区选 `COUNT`、改个值、点「写入并读回」。**
+>
+> 左侧四个短标签依次是 **入门 / 能力 / 运维 / 行业**；鼠标停在标签上可看完整分组说明。
 
 ---
 
@@ -30,7 +32,7 @@ Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headl
 
 | 元素 | 说明 |
 |---|---|
-| 当前值 / 质量 / 时间 | 读的是**后台采集缓存**，1 秒自动刷新（不产生 PLC IO） |
+| 当前值 / 质量 / 时间 | 读的是**后台采集缓存**，1 秒自动刷新（不产生 PLC IO）；首轮采集在**一个 `ScanRate` 之后**才进缓存 |
 | 「穿透读」 | 对选中点做一次**实时读**（会产生一次 PLC IO），结果显示在状态行 |
 | 只读点位 | 选中后输入框与写入按钮**自动禁用**（点表 `AccessMode` 决定） |
 | 「打开配置…」 | 可加载**任意单设备 XML/JSON**（含真实 PLC）；连不上只显示原因，不崩 |
@@ -97,9 +99,26 @@ Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headl
 
 11 接真实设备（未配置环境变量时）
 未设置 ZL_DEMO_PROTOCOL ⇒ 本场景只做引导，不连接设备。
+
+12 电表计量：DI → 工程值（需 TCP 2010 仿真器）
+   UA     DI=02010100  原始=11-23  小数位=1  ⇒  231.1 V
+   IA     DI=02020100  原始=45-23-01  小数位=3  ⇒  12.345 A
+   P      DI=02030000  原始=56-34-12  小数位=4  ⇒  12.3456 kW
+   ENERGY DI=00010000  原始=13-56-34-12  小数位=2  ⇒  123456.13 kWh
+✅ 四个标准 DI 全部解码一致；没有把 BCD 原始字节误当 float。
+
+13 楼控 BACnet：对象读写（需 UDP 47808 仿真器）
+   SETPOINT（AnalogValue）  写前：205885
+   写入：21.5
+   读回：21.5  ⇒ 写入=读回，地址 / 类型 / 端序都对
+   FAN（BinaryValue）        写入 1 → 读回 1
+
+要点：REAL 的大端、对象/属性编码都在驱动里 —— 业务代码只有 float / byte；
+      这与场景 12 不同：DL/T645 的值是 BCD 且小数位随 DI 变化，驱动只给原始字节。
+✅ BACnet 对象写读回一致；楼控与 PLC 使用同一套 IotDevice 门面。
 ```
 
-### 十一个场景各回答什么问题（01–10 零依赖，11 需真机）
+### 十三个场景各回答什么问题（01–10 零依赖，11 真机引导，12–13 需仿真器）
 
 | # | 场景 | 回答 |
 |---|---|---|
@@ -114,6 +133,8 @@ Linux / CI 用 `dotnet run --project samples/GettingStarted -f net8.0 -- --headl
 | 09 | 数组读写 | 一段连续值怎么一次拿回 |
 | 10 | 进场前自检 | 进场前怎么离线校验 + 活体探测（默认只读） |
 | 11 | 接真实设备 | 从虚拟切到真机要改什么（环境变量配置，不改代码） |
+| 12 | 电表计量 | DL/T645 的 BCD / DI / 小数位怎么变成电压、电流、功率、电能 |
+| 13 | 楼控 BACnet | 楼控对象属性怎么用同一套 `IotDevice` 门面读写 |
 
 ---
 
@@ -214,6 +235,8 @@ var read = device.Read<short>("COUNT");          // DeviceResult<short>，失败
 | 字符串乱码排查 | `Scenarios/StringScenario.cs` |
 | 数组/连续段读写 | `Scenarios/ArrayScenario.cs` |
 | **进场前自检 / 验收报告** | `Scenarios/ProbeScenario.cs`（离线校验 + 活体探测，默认只读） |
+| **电表计量（DL/T645）** | `Scenarios/Dlt645Scenario.cs`（原始字节 + DI 表 + BCD 解码，只读） |
+| **楼控对象读写（BACnet/IP）** | `Scenarios/BacnetScenario.cs`（AnalogValue / BinaryValue 类型化写读回） |
 | **接自己的真实 PLC** | 见下节「从虚拟切到真机」 |
 | 诊断快照、运行时增删设备 | `Scenarios/DiagnosticsScenario.cs` |
 | 多台设备统一启停、健康表 | `Scenarios/FleetScenario.cs`（含 JSON 文件舰队 / 相对 TagFilePath / LogCallback） |
@@ -226,9 +249,43 @@ var read = device.Read<short>("COUNT");          // DeviceResult<short>，失败
 
 ---
 
+## 行业协议（12–13，需仿真器）
+
+这两个场景展示的不是“协议名清单”，而是两类客户真正关心的数据语义：
+DL/T645 的 **BCD + DI 小数位**，以及 BACnet 的 **对象属性 + 实时值**。
+它们仍走 `IotDevice.Open`，没有第二套门面；区别只在**值的类型**：
+
+| | 场景 12（DL/T645 电表） | 场景 13（BACnet 楼控） |
+|---|---|---|
+| 点表 `DataTypeCode` | `byte[]`（驱动只给原始字节） | `float` / `byte`（驱动做编解码） |
+| 业务代码要做的 | 查 DI 表拿小数位，`MeterBcd` 转工程值 | 无：直接读写 `float` / `byte` |
+| 为什么 | 每个 DI 的小数位与符号规则不同 | REAL 大端、对象/属性编号都被驱动封装 |
+
+先在一个终端启动仿真器并保持运行（`plcsim` 未安装时先执行 `dotnet tool install -g PlcSimulator.Cli`）：
+
+```bash
+plcsim --protocols dlt645,bacnet --ports dlt645=2010,bacnet=47808 --headless --stay-alive --auto-start
+```
+
+再在另一个终端显式运行（无过滤器的 `--headless` 不会运行 12–13）：
+
+```bash
+dotnet run --project samples/GettingStarted -f net8.0 -- --headless 12
+dotnet run --project samples/GettingStarted -f net8.0 -- --headless 13
+```
+
+边界：12 是**只读**场景（驱动与仿真器的电表写帧格式不同，不能用仿真器写成功证明真机可写）；
+13 只访问 `127.0.0.1:47808` 的本地仿真器。CJT188 / DLMS / M-Bus / IEC104 / DNP3 / KNX / DALI
+已有产品驱动，本仓暂未提供对应场景，**不要把它们当成已验证示例**。
+
+> 这两个场景的点位都配了 `ScanRate = 1000`：工作台读的是**后台采集缓存**，
+> 首轮采集在**一个 ScanRate 之后**才进缓存（实测 1000ms 点在 1.1s、60000ms 点在 60.06s 才有值）。
+
+---
+
 ## 从虚拟切到真机
 
-前面十个场景都用进程内虚拟 PLC。要连真机，**不用改代码**——场景 11 从环境变量读配置：
+前面十个场景都不需要外部设备（进程内 VirtualPlc 或离线规划）。要连真机，**不用改代码**——场景 11 从环境变量读配置：
 
 ```bash
 # Windows PowerShell
@@ -251,21 +308,31 @@ dotnet run -f net8.0-windows -- --headless 11
 
 ## 维护者说明（读代码前再看）
 
-- **高 DPI**：net8.0-windows 用 `SetHighDpiMode(PerMonitorV2)`，net48 用标准 `app.manifest`；
-  两个 TFM 在 125% 下实测均为 DPI-Aware，避免位图拉伸发虚。
+- **高 DPI**：net8.0-windows 用 `SetHighDpiMode(PerMonitorV2)`，net48 用标准 `app.manifest`。
+  两个 TFM 在 125% 下实测窗口几何一致（物理 1140×838、客户区 1122×791）。
+  ⚠️ net48 有一处 WinForms 行为差异：DPI 感知进程里 Designer 赋 `Font` 会把自动缩放基线改写成当前字体度量，
+  且再赋设计值也会被钳回 ⇒ 自动缩放不触发。`MainForm` 因此在 `#if NETFRAMEWORK` 下
+  按“当前度量 / 设计基线”显式 `Scale` 一次（96 DPI 时是空操作）。
+- **运行时按钮不经过 Designer 自动缩放**：场景按钮的高度与左边距按 `Font.Height` 缩放，
+  保证 125% / 150% 下两行文字（如「需仿真器」）不被截断。
+- **工作台的同步上下文**：`TagWorkbenchControl` 的异步入口会在缺少 WinForms 同步上下文时补建一个
+  （`EnsureUiContext`）。标准 `Application.Run` 宿主下是空操作；但用 `Application.DoEvents` 驱动的测试台
+  里，首个 `DoEvents` 返回后上下文会被卸载，续体会跑到线程池 ⇒ 与关窗时的 ToolTip 销毁互相等待（实测死锁）。
 - **线程**：本示例把设备打开/场景/写入放到线程池（`Task.Run`），日志用 `BeginInvoke` 回 UI。
   既兼容 3.0.0 的 License 指纹死锁，也避免真实设备秒级超时卡界面；3.1.0 已修复死锁。
 - **设计器**：`MainForm` / `TagWorkbenchControl` 都是标准 `X.cs + X.Designer.cs`；
   非 WinForm 目标由 csproj 排除 UI 文件，Designer 不需要 `#if`。
 - **代码量**：入门片段只有 10 行；场景文件额外包含日志/断言/CI 失败检测，
-  不是要求客户照抄。GettingStarted 当前约 2.9k 行（含 Designer/注释），其中工作台约 940 行，
+  不是要求客户照抄。GettingStarted 当前约 3.4k 行（含 Designer/注释），其中工作台约 940 行，
   公共入口只有 `Bind` / `UseSandbox` / `Unbind` / `OpenConfigAsync` / `ShowStatus` 几个方法。
 
 ---
 
 ## 加一个新场景（不需要新建工程）
 
-1. 在 `Scenarios/` 下实现 `IScenario`（`Title` / `Description` / `RequiresRealDevice` / `RunAsync`）；
+1. 在 `Scenarios/` 下实现 `IScenario`（`Title` / `Description` / `Category` / `RequiresRealDevice` / `RequiresSimulator` / `RunAsync`）；
 2. 在 `Program.cs` 的 `ScenarioCatalog.All` 里加一行。
 
 图形界面会自动多出一个按钮，`--headless` 也会自动带上它——两处都不用改。
+`RequiresSimulator=true` 的场景仍会出现在界面/帮助中，但无过滤器的 headless 批次会跳过它；
+本地验收用 `--headless` 加标题序号显式运行（如 `--headless 12`）。

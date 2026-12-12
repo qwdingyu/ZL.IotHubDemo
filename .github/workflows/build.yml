@@ -63,7 +63,7 @@ jobs:
           echo "$out" | grep -q "进场前自检通过" || { echo "::error::Probe scenario failed"; exit 1; }
           echo "$out" | grep -q "文件舰队" || { echo "::error::File fleet scenario missing"; exit 1; }
           echo "$out" | grep -q "只做引导，不连接设备" || { echo "::error::RealDevice scenario should print guidance when unconfigured"; exit 1; }
-          echo "✅ GettingStarted: 10 scenarios, zero external process (exit code enforced)"
+          echo "✅ GettingStarted: 11 scenarios, zero external process (exit code enforced)"
 
   # ── Windows：WinForm 目标编译 + headless 运行（补 L-2）────────────────────
   build-winforms:
@@ -122,7 +122,7 @@ jobs:
             sudo mount --bind /dev/null /sys/class/dmi/id/product_uuid 2>/dev/null || true
           fi
 
-      - name: Start simulators (S7×2 / Modbus / Omron / Melsec / OPC UA)
+      - name: Start simulators (S7×2 / Modbus / Omron / Melsec / OPC UA / DLT645 / BACnet)
         run: |
           set -e
           # 必须 nohup：GitHub Actions 每个 run 步骤是独立 shell，后台进程要跨步骤存活。
@@ -133,14 +133,28 @@ jobs:
           nohup plcsim --protocols fins-tcp --ports fins-tcp=9600 --headless --stay-alive --auto-start > /tmp/sim-omron.log 2>&1 &
           nohup plcsim --protocols melsec-mc --ports melsec-mc=32000 --headless --stay-alive --auto-start > /tmp/sim-melsec.log 2>&1 &
           nohup plcsim --protocols opcua --ports opcua=4899 --points-file samples/OpcUaClient/points.json --headless --stay-alive --auto-start > /tmp/sim-opcua.log 2>&1 &
+          nohup plcsim --protocols dlt645 --ports dlt645=2010 --headless --stay-alive --auto-start > /tmp/sim-dlt645.log 2>&1 &
+          nohup plcsim --protocols bacnet --ports bacnet=47808 --headless --stay-alive --auto-start > /tmp/sim-bacnet.log 2>&1 &
           for i in $(seq 1 60); do
-            n=$(grep -l HEADLESS_READY /tmp/sim-s7-31002.log /tmp/sim-s7-31003.log /tmp/sim-modbus.log /tmp/sim-omron.log /tmp/sim-melsec.log /tmp/sim-opcua.log 2>/dev/null | wc -l)
-            [ "$n" -ge 6 ] && break
+            n=$(grep -l HEADLESS_READY /tmp/sim-s7-31002.log /tmp/sim-s7-31003.log /tmp/sim-modbus.log /tmp/sim-omron.log /tmp/sim-melsec.log /tmp/sim-opcua.log /tmp/sim-dlt645.log /tmp/sim-bacnet.log 2>/dev/null | wc -l)
+            [ "$n" -ge 8 ] && break
             sleep 1
           done
-          n=$(grep -l HEADLESS_READY /tmp/sim-s7-31002.log /tmp/sim-s7-31003.log /tmp/sim-modbus.log /tmp/sim-omron.log /tmp/sim-melsec.log /tmp/sim-opcua.log 2>/dev/null | wc -l)
-          [ "$n" -ge 6 ] || { echo "::error::simulators not ready: $n/6"; tail -30 /tmp/sim-*.log; exit 1; }
-          echo "✅ 6 simulators ready"
+          n=$(grep -l HEADLESS_READY /tmp/sim-s7-31002.log /tmp/sim-s7-31003.log /tmp/sim-modbus.log /tmp/sim-omron.log /tmp/sim-melsec.log /tmp/sim-opcua.log /tmp/sim-dlt645.log /tmp/sim-bacnet.log 2>/dev/null | wc -l)
+          [ "$n" -ge 8 ] || { echo "::error::simulators not ready: $n/8"; tail -30 /tmp/sim-*.log; exit 1; }
+          echo "✅ 8 simulators ready"
+
+      - name: Run GettingStarted industry scenarios (DLT645 / BACnet)
+        run: |
+          set -e
+          out=$(dotnet run --project samples/GettingStarted/GettingStarted.csproj -f net8.0 -c Release --no-build -- --headless 12)
+          echo "$out"
+          echo "$out" | grep -q "四个标准 DI 全部解码一致" || { echo "::error::DLT645 scenario failed"; exit 1; }
+          echo "$out" | grep -q "231.1 V" || { echo "::error::DLT645 engineering value mismatch"; exit 1; }
+          out=$(dotnet run --project samples/GettingStarted/GettingStarted.csproj -f net8.0 -c Release --no-build -- --headless 13)
+          echo "$out"
+          echo "$out" | grep -q "BACnet 对象写读回一致" || { echo "::error::BACnet scenario failed"; exit 1; }
+          echo "$out" | grep -q "读回：21.5" || { echo "::error::BACnet typed read/write mismatch"; exit 1; }
 
       - name: Run StringIO (real S7 STRING)
         run: |
