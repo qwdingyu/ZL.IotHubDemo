@@ -24,6 +24,19 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      # 证明 global.json 真的生效：runner 上同时装了 .NET 10，若解析到 10.x/11.x
+      # 构建仍会成功（那些 SDK 能编译 net8.0），问题会被静默掩盖。
+      # 因此显式断言解析到的是 8.0.x。
+      - name: Verify SDK pinned by global.json
+        run: |
+          set -e
+          v=$(dotnet --version)
+          echo "dotnet --version => $v"
+          case "$v" in
+            8.0.*) ;;
+            *) echo "::error::global.json did not pin the SDK to 8.0.x (got $v)"; exit 1 ;;
+          esac
+
       - name: Build all 8 samples (net8.0 + net48)
         run: |
           set -e
@@ -83,6 +96,18 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      # 与 build-and-run 同款断言：Windows runner 也预装了更高版本 SDK。
+      - name: Verify SDK pinned by global.json
+        shell: bash
+        run: |
+          set -e
+          v=$(dotnet --version)
+          echo "dotnet --version => $v"
+          case "$v" in
+            8.0.*) ;;
+            *) echo "::error::global.json did not pin the SDK to 8.0.x (got $v)"; exit 1 ;;
+          esac
+
       - name: Build GettingStarted (net48 + net8.0 + net8.0-windows)
         run: dotnet build samples/GettingStarted/GettingStarted.csproj -c Release --nologo
 
@@ -106,6 +131,16 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
+
+      - name: Verify SDK pinned by global.json
+        run: |
+          set -e
+          v=$(dotnet --version)
+          echo "dotnet --version => $v"
+          case "$v" in
+            8.0.*) ;;
+            *) echo "::error::global.json did not pin the SDK to 8.0.x (got $v)"; exit 1 ;;
+          esac
 
       - name: Build all 8 samples
         run: |
